@@ -24,6 +24,8 @@ function twoLines(line: string, from?: string): [string, string] {
 const clean = (line: string) => line.replace(/\s*[।॥|]+.*$/, "").trim();
 
 const RAYS = Array.from({ length: 48 }, (_, i) => i);
+/** Ray ends on a circle, rounded so the server and the browser print the same numbers (their last float digit can differ). */
+const on = (f: (a: number) => number, a: number, r: number) => Math.round(f(a) * r * 1000) / 1000;
 
 function Disc() {
   return (
@@ -33,7 +35,7 @@ function Disc() {
       <circle r={33} className="lp-disc-engrave" />
       {RAYS.filter((i) => i % 2 === 0).map((i) => {
         const a = (i / 48) * Math.PI * 2;
-        return <line key={i} className="lp-disc-engrave" x1={Math.cos(a) * 36} y1={Math.sin(a) * 36} x2={Math.cos(a) * (i % 4 === 0 ? 42 : 39.5)} y2={Math.sin(a) * (i % 4 === 0 ? 42 : 39.5)} />;
+        return <line key={i} className="lp-disc-engrave" x1={on(Math.cos, a, 36)} y1={on(Math.sin, a, 36)} x2={on(Math.cos, a, i % 4 === 0 ? 42 : 39.5)} y2={on(Math.sin, a, i % 4 === 0 ? 42 : 39.5)} />;
       })}
       <circle r={7} className="lp-disc-engrave" />
       <circle r={1.8} className="lp-disc-boss" />
@@ -79,7 +81,7 @@ export function GoldenLidPlate({ data, compact = false, tone, level }: { data: L
         {RAYS.map((i) => {
           const a = (i / 48) * Math.PI * 2;
           const r2 = i % 4 === 0 ? 96 : i % 2 === 0 ? 90 : 86;
-          return <line key={i} x1={Math.cos(a) * 80} y1={Math.sin(a) * 80} x2={Math.cos(a) * r2} y2={Math.sin(a) * r2} />;
+          return <line key={i} x1={on(Math.cos, a, 80)} y1={on(Math.sin, a, 80)} x2={on(Math.cos, a, r2)} y2={on(Math.sin, a, r2)} />;
         })}
         <circle r={73.5} className="lp-lid-rim" />
       </svg>

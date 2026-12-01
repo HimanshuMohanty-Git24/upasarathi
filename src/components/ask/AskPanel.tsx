@@ -19,12 +19,15 @@ export function AskPanel({ onShowInGraph, inExplore = false }: { onShowInGraph: 
   const connected = hasKey(s);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const last = messages[messages.length - 1];
 
+  // A new question scrolls to the top of the view and its answer fills in below it, so the reader starts at
+  // "In short" rather than being carried down to the end while it streams.
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, last?.text]);
+    const turns = el?.querySelectorAll<HTMLElement>("[data-turn='user']");
+    const q = turns?.[turns.length - 1];
+    if (el && q) el.scrollTo({ top: Math.max(0, q.offsetTop - 12), behavior: messages.length > 2 ? "smooth" : "auto" });
+  }, [messages.length]);
   useEffect(() => {
     const el = input.current;
     if (!el) return;
@@ -91,12 +94,14 @@ export function AskPanel({ onShowInGraph, inExplore = false }: { onShowInGraph: 
         <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-text-3">
           <button className="inline-flex min-w-0 items-center gap-1.5 hover:text-text" onClick={ui.openSettings}>
             <span className="dot" style={{ background: connected ? "var(--accent)" : "var(--text-4)" }} />
-            <span className="truncate">{connected ? `${PROVIDERS[s.provider].name} · ${s.model}` : "Graph only · connect a model for written answers"}</span>
-            {!connected && <IconKey size={12} />}
+            <span className="truncate">
+              {connected ? `${PROVIDERS[s.provider].name} · ${s.model}` : <>Graph only · connect a model<span className="hidden min-[440px]:inline"> for written answers</span></>}
+            </span>
+            {!connected && <IconKey size={12} className="shrink-0" />}
           </button>
           {messages.length > 0 && (
-            <button className="inline-flex items-center gap-1 hover:text-text" onClick={askStore.clear} disabled={busy}>
-              <IconTrash size={12} /> New conversation
+            <button className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap hover:text-text" onClick={askStore.clear} disabled={busy}>
+              <IconTrash size={12} /> New<span className="hidden min-[440px]:inline"> conversation</span>
             </button>
           )}
         </div>
@@ -107,7 +112,7 @@ export function AskPanel({ onShowInGraph, inExplore = false }: { onShowInGraph: 
 
 function UserTurn({ m }: { m: AskMessage }) {
   return (
-    <div className="flex justify-end">
+    <div className="flex justify-end" data-turn="user">
       <p className="max-w-[88%] rounded-2xl rounded-br-md bg-surface-3 px-4 py-2.5 text-[14.5px] leading-relaxed">{m.text}</p>
     </div>
   );
@@ -126,7 +131,7 @@ function AssistantTurn({ m, onShowInGraph, inExplore }: { m: AskMessage; onShowI
       {m.pending && !m.text ? (
         <p className="thinking text-[14px] text-text-3">Reading the mantras</p>
       ) : (
-        <RichAnswer text={m.text} cites={m.citations} caret={m.pending} className="!text-[15px]" />
+        <RichAnswer text={m.text} cites={m.citations} caret={m.pending} className="!text-[15px]" sections />
       )}
       {m.error && <p className="mt-2 rounded-lg border border-line-2 bg-surface-2 px-3 py-2 text-[12.5px] text-text-3">{m.error}. Showing what the graph can say on its own.</p>}
       {!m.pending && m.subgraph && m.subgraph.nodes.length > 0 && (

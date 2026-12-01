@@ -66,7 +66,7 @@ export default function HarnessPage() {
             <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed text-[rgba(241,239,233,0.85)]">
               Three answers from the same model: a plain baseline, a strong honesty prompt with no scripture, and UpaSārathi grounded in the thirteen Upanishads. A blind judge scores all three, and every score must quote its evidence word for word.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="cta-row mt-8 flex flex-wrap items-center gap-3">
               <a href="#benchmark" className="btn btn-gold btn-lg"><IconScale size={18} /> See the benchmark</a>
               <a href={FILE} download className="btn btn-outline btn-lg !border-[rgba(255,255,255,0.3)] !text-white hover:!bg-[rgba(255,255,255,0.08)]">
                 <IconDownload size={18} /> Download the harness

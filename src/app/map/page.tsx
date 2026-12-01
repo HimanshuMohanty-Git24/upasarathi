@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import { ExploreApp } from "@/components/explore/ExploreApp";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function MapPage() {
+  // The map's two data files start downloading with the HTML, in parallel with its code (the same request the
+  // client's fetch() then reuses: cors mode, same-origin credentials).
+  preload("/data/graph.json", { as: "fetch", crossOrigin: "anonymous" });
+  preload("/data/index.json", { as: "fetch", crossOrigin: "anonymous" });
   return <ExploreApp />;
 }

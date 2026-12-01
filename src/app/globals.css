@@ -124,8 +124,8 @@
   --gutter: clamp(16px, 3.2vw, 56px);
 }
 
-/* Phones: the nav has a second row (unlayered, so it wins over the default above). */
-@media (max-width: 767px) { :root { --nav-h: 104px; } }
+/* Phones and tablets: the nav has a second row (unlayered, so it wins over the default above). */
+@media (max-width: 1023px) { :root { --nav-h: 104px; } }
 
 /* Everything below is in the components layer, so Tailwind utilities (hidden, flex, md:…) always win over it. */
 @layer components {
@@ -307,8 +307,9 @@ details > summary::-webkit-details-marker { display: none; }
 .ask-bar input:focus { border: 0; }
 .ask-bar:focus-within { border-color: var(--accent-line); box-shadow: var(--shadow), 0 0 0 4px var(--accent-soft); }
 
-/* tooltips drawn by the force-graph into .scene-tooltip / .graph-tooltip */
-.scene-tooltip, .graph-tooltip { font-family: var(--f-sans) !important; color: var(--text) !important; pointer-events: none; background: transparent !important; padding: 0 !important; }
+/* tooltips drawn by the force-graph (float-tooltip's .float-tooltip-kap; older versions used .scene-tooltip / .graph-tooltip):
+   the library's own dark box is removed so only the themed card shows */
+.scene-tooltip, .graph-tooltip, .float-tooltip-kap { font-family: var(--f-sans) !important; color: var(--text) !important; pointer-events: none; background: transparent !important; padding: 0 !important; max-width: none !important; }
 .cos-tip { max-width: 320px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line-2); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
 .cos-tip .t { display: flex; align-items: center; gap: 6px; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
 .cos-tip .t i { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
@@ -320,7 +321,7 @@ details > summary::-webkit-details-marker { display: none; }
 .cos-tip .m { margin-top: 5px; }
 
 /* ── home ───────────────────────────────────────────────────────────────────── */
-.hero { min-height: min(100svh, 980px); margin-top: calc(-1 * var(--nav-h)); }
+.hero { min-height: min(calc(100svh / var(--z, 1)), 980px); margin-top: calc(-1 * var(--nav-h)); }
 .hero-title { font-size: clamp(40px, 6.2vw, 92px); }
 .band-title { font-size: clamp(32px, 4.2vw, 60px); }
 .on-light { color: #191b18; }
@@ -483,3 +484,109 @@ footer { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 button.word .deva, .word .deva, .topnav .deva { line-height: 1.4 !important; }
 /* answer tables keep readable columns and scroll sideways in narrow cards, instead of breaking words mid-letter */
 .answer td, .answer th { min-width: 9.5em; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+
+/* ══ Responsive system (unlayered) ══════════════════════════════════════════════════════════════════
+   One layout from a 320 px phone to a 4K screen. Phones and tablets get the two-row bar; very large screens
+   (a 4K monitor or TV at 100% scaling) are zoomed so the type stays at reading size. The full-screen map is
+   left unzoomed: its canvases map pointer positions themselves. --z lets viewport units undo the zoom. */
+:root { --z: 1; }
+@media (min-width: 2400px) { html:not([data-route="map"]) { zoom: 1.25; --z: 1.25; } }
+@media (min-width: 3000px) { html:not([data-route="map"]) { zoom: 1.5; --z: 1.5; } }
+@media (min-width: 3600px) { html:not([data-route="map"]) { zoom: 1.75; --z: 1.75; } }
+
+/* the bar: square tools that never wrap or squeeze */
+.topnav-word { font-size: 17px; white-space: nowrap; }
+.topnav-tool { width: 36px; height: 36px !important; padding: 0 !important; justify-content: center; flex: none; gap: 7px; }
+.seg > a, .seg > button { white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1023px) { .topnav-mobile { justify-content: center; gap: 6px; } }
+/* short landscape screens (a phone on its side, a 960×540 TV): one row, so the bar takes 60 px, not 104; below 940 px
+   the destinations show as icons (their names stay for screen readers and in the tooltip) */
+@media (max-width: 1023px) and (max-height: 560px) and (orientation: landscape) {
+  :root { --nav-h: 60px; }
+  .topnav-mobile { display: none !important; }
+  .topnav-seg { display: inline-flex !important; }
+}
+@media (max-width: 939px) and (max-height: 560px) and (orientation: landscape) {
+  .topnav-seg > a { padding: 0 11px; gap: 0; }
+  .topnav-seg .seg-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .topnav-word { font-size: 15.5px; }
+  .topnav-brand { gap: 7px; }
+  .topnav-brand > svg { width: 24px; height: 24px; }
+  .topnav-tool { width: 34px; height: 34px !important; }
+}
+
+/* the map on a short screen: the suggested questions would cover the drawing; the ask bar alone stays */
+@media (max-height: 700px) { .map-suggest { display: none !important; } }
+@media (max-height: 620px) { .map-head-extra { display: none !important; } }
+@media (max-height: 500px) { .map-head-trail[data-idle="1"] { display: none !important; } }
+
+/* button rows: on phones every call to action is a full-width, equal-height row */
+@media (max-width: 639px) {
+  .cta-row { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 10px !important; }
+  .cta-row > * { width: 100%; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+  .stat-row span { font-size: 10.5px; letter-spacing: 0.06em; }
+}
+/* short landscape screens (a phone on its side, a 960×540 TV): the hero is as tall as its content, no taller */
+@media (max-height: 600px) and (orientation: landscape) { .hero { min-height: 0; } }
+
+/* touch screens: text fields at 16 px, so tapping one never zooms the page (iOS) */
+@media (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { font-size: 16px !important; } }
+
+/* the conversation: a full-screen sheet on phones, a side sheet on tablets, a docked panel on desktops */
+@media (max-width: 639px) {
+  .ask-dock { top: 0; left: 0; right: 0; bottom: 0; width: auto; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+@media (min-width: 1920px) { .ask-dock { width: 540px; } }
+
+/* lists in answers keep their bullets and numbers (the reset removes them) */
+.answer ul { list-style: disc; }
+.answer ol { list-style: decimal; }
+.answer li::marker { color: var(--text-3); }
+/* a text field in a flex row may shrink below its built-in 20-character width (it would push the send button off a phone) */
+.ask-hero input, .ask-bar input, .ask-input textarea { min-width: 0; }
+@media (max-width: 479px) {
+  .ask-hero { padding: 6px 6px 6px 10px; gap: 6px; }
+  .ask-hero > svg { display: none; }
+  .ask-hero input { font-size: 16px; padding: 10px 4px; }
+  .ask-hero .btn-lg { height: 42px; padding: 0 14px; }
+}
+/* a text field inside a framed bar shows focus on the frame, not as a second box inside it */
+.ask-input textarea:focus-visible, .ask-bar input:focus-visible, .ask-hero input:focus-visible, [role="dialog"][aria-label="Search"] input:focus-visible { outline: none; }
+
+/* an answer in four parts: the plain answer, the teaching, what to do, one line to keep */
+.answer section + section { margin-top: 16px; }
+.answer section[data-kind] > h3:first-child { margin-top: 0; display: flex; align-items: center; gap: 8px; color: var(--gold); letter-spacing: 0.1em; }
+.answer section[data-kind] > h3:first-child::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.answer section[data-kind="short"] > p { font-size: 1.07em; line-height: 1.62; color: var(--text); }
+.answer section[data-kind="do"] ol { padding-left: 1.4em; }
+.answer section[data-kind="do"] li { padding-left: 0.2em; margin: 0.35em 0; }
+.answer section[data-kind="do"] li::marker { color: var(--accent); font-family: var(--f-sans); font-weight: 650; }
+.answer section[data-kind="tldr"] { border-left: 3px solid var(--gold); background: var(--gold-soft); border-radius: 0 12px 12px 0; padding: 10px 14px 4px; }
+.answer section[data-kind="tldr"] > h3:first-child::after { display: none; }
+.answer section[data-kind="tldr"] > p { font-weight: 560; color: var(--text); }
+
+/* the Veda → Upanishad map on the home page: real links in plain HTML, so it is there the moment the page is */
+.vmap { display: grid; gap: 14px; }
+.vmap-veda { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); align-items: center; gap: 0; }
+.vmap-root { position: relative; display: block; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); background: var(--surface); transition: border-color 140ms, background 140ms; }
+.vmap-root:hover, .vmap-root:focus-visible { border-color: var(--gold); background: var(--surface-2); }
+.vmap-root::after { content: ""; position: absolute; left: 100%; top: 50%; width: 22px; border-top: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+.vmap-k { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.vmap-name { display: block; margin-top: 2px; font-family: var(--f-serif); font-size: 19px; font-weight: 500; color: var(--text); }
+.vmap-texts { margin-left: 22px; padding: 6px 0 6px 16px; border-left: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.vmap-text { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 7px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); transition: border-color 140ms, background 140ms; }
+.vmap-text:hover, .vmap-text:focus-visible { border-color: var(--accent-line); background: var(--surface-2); }
+.vmap-text b { display: block; font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.vmap-text small { display: block; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+@media (max-width: 639px) {
+  .vmap-veda { grid-template-columns: minmax(0, 1fr); }
+  .vmap-root::after { left: 22px; top: 100%; width: 0; height: 8px; border-top: 0; border-left: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+  .vmap-texts { margin: 8px 0 0 22px; padding: 0 0 0 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* two columns of small tiles: the emblem above the name, so a long name keeps the whole width */
+  .vmap-text { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 10px 9px; height: 100%; }
+  .vmap-text > svg { width: 28px; height: 28px; }
+  .vmap-text b { overflow-wrap: normal; }
+}

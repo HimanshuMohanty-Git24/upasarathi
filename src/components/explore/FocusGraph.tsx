@@ -3,7 +3,7 @@
 // HTML with React Flow. Fully keyboard-navigable: Tab or the arrow keys move between nodes, Enter re-centres,
 // Backspace goes back. With nothing selected it shows the root map: the four Vedas and the thirteen Upanishads they
 // distil (the Yajurveda's texts labelled by section, Śukla or Kṛṣṇa).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReactFlow, Handle, Position, type Edge, type Node, type NodeProps, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { GEdge, GNode, GraphData, KbIndex } from "@/lib/core/types";
@@ -16,8 +16,14 @@ import { KIND_COLOR } from "@/components/graph/MiniGraph";
 
 const KIND: Record<GNode["type"], string> = { Verse: "mantra", Concept: "concept", Dilemma: "human situation", Axis: "axis", Story: "story", Person: "person", Upanishad: "Upanishad", External: "beyond the 13", Veda: "Veda", Stem: "word" };
 const W = 184;
-/** Room for the title card (top left) and the ask bar (bottom) that float over the map. */
-const FIT_PADDING = { top: "230px", bottom: "150px", left: "48px", right: "48px" } as const;
+/** Room for the title card (top left, measured into --map-head by ExploreApp) and the ask bar (bottom) that float over the map. */
+const fitPadding = (el: HTMLElement | null) => {
+  const head = el ? parseFloat(getComputedStyle(el).getPropertyValue("--map-head")) : NaN;
+  return { top: `${(Number.isFinite(head) ? head : 230) + 20}px`, bottom: "150px", left: "48px", right: "48px" } as const satisfies Record<string, `${number}px`>;
+};
+/** Phones, tablets held upright and short screens (a phone on its side, a small TV): the subgraph as a list of cards
+ *  (a 15-node drawing is unreadable at that size). */
+const LIST_QUERY = "(max-width: 767px), (max-width: 1100px) and (orientation: portrait), (max-height: 620px)";
 type Data = { n: GNode; centre: boolean; on: boolean; dim: boolean; text?: string; lr?: boolean };
 
 function FNode({ data }: NodeProps<Node<Data>>) {
@@ -78,8 +84,10 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
   const wrap = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(false);
+  const [pad, setPad] = useState(() => fitPadding(null));
+  useLayoutEffect(() => setPad(fitPadding(wrap.current)), [narrow]);
   useEffect(() => {
-    const mq = matchMedia("(max-width: 639px)");
+    const mq = matchMedia(LIST_QUERY);
     const on = () => setNarrow(mq.matches);
     on();
     mq.addEventListener("change", on);
@@ -180,7 +188,7 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
 
   // Refit whenever the subgraph changes.
   useEffect(() => {
-    const t = setTimeout(() => rf.current?.fitView({ padding: FIT_PADDING, duration: 350 }), 30);
+    const t = setTimeout(() => rf.current?.fitView({ padding: fitPadding(wrap.current), duration: 350 }), 30);
     return () => clearTimeout(t);
   }, [rfNodes]);
   useReady(true);
@@ -217,7 +225,7 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
     const groups = new Map<string, GNode[]>();
     for (const n of nodes) if (n.id !== view.center) (groups.get(n.type) ?? groups.set(n.type, []).get(n.type)!).push(n);
     return (
-      <div className="focus-list scroll-thin absolute inset-0 overflow-y-auto px-3 pb-28 pt-[252px]" aria-label={centre ? `Focus on ${centre.label}` : "Root map: the four Vedas and the thirteen Upanishads"}>
+      <div className="focus-list scroll-thin absolute inset-0 overflow-y-auto px-3 pb-36 sm:px-5" style={{ paddingTop: "calc(var(--map-head, 240px) + 14px)" }} aria-label={centre ? `Focus on ${centre.label}` : "Root map: the four Vedas and the thirteen Upanishads"}>
         {centre && (
           <div className="rf-node fg-node mb-4 !max-w-none" data-centre="1">
             <div className="k"><span className="dot" style={{ background: KIND_COLOR[centre.type] }} />{KIND[centre.type]}</div>
@@ -235,7 +243,7 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
                     <div className="k"><span className="dot" style={{ background: KIND_COLOR.Veda }} />Veda</div>
                     <div className="font-semibold">{veda.label}</div>
                   </button>
-                  <div className="ml-4 mt-1.5 grid grid-cols-2 gap-1.5 border-l border-line-2 pl-3">
+                  <div className="ml-4 mt-1.5 grid grid-cols-2 gap-1.5 border-l border-line-2 pl-3 sm:grid-cols-3">
                     {textsOf(v).map((t) => (
                       <button key={t.id} className="rf-node !max-w-none text-left" onClick={() => explore.select(`up:${t.id}`)}>
                         {t.iast}
@@ -249,7 +257,7 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
           : [...groups].map(([type, list]) => (
               <div key={type} className="mb-4">
                 <p className="eyebrow mb-1.5">{KIND[type as GNode["type"]]}</p>
-                <div className="grid gap-1.5">
+                <div className="grid gap-1.5 sm:grid-cols-2">
                   {list.map((n) => (
                     <button key={n.id} className="rf-node fg-node !max-w-none w-full text-left" onClick={() => explore.select(n.id)}>
                       {rel(n.id) && <div className="k">{rel(n.id)}</div>}
@@ -272,7 +280,7 @@ export default function FocusGraph({ graph, ix }: { graph: GraphData; ix: KbInde
         nodeTypes={nodeTypes}
         onInit={(i) => (rf.current = i)}
         fitView
-        fitViewOptions={{ padding: FIT_PADDING }}
+        fitViewOptions={{ padding: pad }}
         minZoom={0.2}
         maxZoom={1.8}
         nodesDraggable={false}

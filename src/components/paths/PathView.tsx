@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { PathStep } from "@/lib/core/types";
 import { AudioButton } from "@/components/verse/AudioButton";
 import { CiteChip } from "@/components/verse/Drawer";
@@ -89,7 +89,7 @@ export function PathView({ pathId, steps, header, footer, plate, plateAt = -1 }:
                   <div className="mt-3"><CiteChip id={s.concept.id} label="Connections" /></div>
                 </div>
               )}
-              {i === plateAt && plate}
+              {i === plateAt && <Fragment key="plate">{plate}</Fragment>}
               <div className="mt-5 border-l-2 border-line-3 pl-4">
                 <p className="text-[11px] uppercase tracking-[0.08em] text-text-4">Editorial note · not a translation</p>
                 <p className="mt-1 text-[15.5px] leading-relaxed text-text-2"><Gloss max={3}>{s.note}</Gloss></p>

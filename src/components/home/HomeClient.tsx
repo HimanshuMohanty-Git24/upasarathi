@@ -1,46 +1,10 @@
 "use client";
-// The interactive pieces of the home page: a live preview of the cosmos (loaded only when it scrolls into view),
-// the ask box, and buttons that open the conversation.
-import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import type { GEdge, GNode } from "@/lib/core/types";
-import { MiniGraph } from "@/components/graph/MiniGraph";
-import { useEffect, useRef, useState } from "react";
+// The interactive pieces of the home page (and the "ask about this" buttons the reader shares): the ask box, and
+// buttons that open the conversation. Kept free of graph libraries, so every page that uses them stays light.
+import { useState } from "react";
 import { askStore, useAsk } from "@/lib/client/ask-store";
 import { useReady } from "@/lib/client/capture";
 import { IconChat, IconSend } from "@/components/ui/Icons";
-
-const Cosmos3D = dynamic(() => import("@/components/explore/Cosmos3D"), { ssr: false });
-
-export function CosmosPreview() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [show, setShow] = useState(false);
-  const router = useRouter();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setShow(true), { rootMargin: "300px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className="absolute inset-0">
-      {show ? (
-        <Cosmos3D preview onPick={(id) => router.push(`/map?node=${encodeURIComponent(id)}`)} />
-      ) : (
-        <div className="grid h-full place-items-center">
-          <p className="thinking text-[14px] text-text-3">Gathering the cosmos</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The compact Veda → Upanishad map: five roots, thirteen texts. Click to open either in the Map. */
-export function VedaMiniMap({ nodes, edges, height = 460 }: { nodes: GNode[]; edges: GEdge[]; height?: number }) {
-  const router = useRouter();
-  return <MiniGraph nodes={nodes} edges={edges} direction="LR" height={height} emblems onPick={(id) => router.push(`/map?node=${encodeURIComponent(id)}&roots=1`)} />;
-}
 
 export function AskOpen({ children, className = "btn btn-outline btn-lg", question }: { children: React.ReactNode; className?: string; question?: string }) {
   return (

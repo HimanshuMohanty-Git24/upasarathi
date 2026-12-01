@@ -3,7 +3,7 @@
 // the whole map (2D, grouped by Veda) and the 3D cosmos are optional views. A glass dock on the right holds what is
 // selected, the path finder and the conversation.
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { askStore, useAsk, type AskMessage } from "@/lib/client/ask-store";
 import { explore, useExplore } from "@/lib/client/explore-store";
 import { loadGraph, loadIndex, useAsync } from "@/lib/client/data";
@@ -50,6 +50,16 @@ export function ExploreApp() {
   const graph = useAsync<GraphData>(loadGraph, []);
   const kb = useAsync<KbIndex>(loadIndex, []);
   const [legendOpen, setLegendOpen] = useState(true);
+  // The title card floats over the map; its measured bottom edge (--map-head) is where the drawing and the list begin.
+  const root = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = head.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => root.current?.style.setProperty("--map-head", `${Math.round(el.offsetTop + el.offsetHeight)}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Deep links: ?node=<id> selects and flies; ?q=<question> asks.
   useEffect(() => {
@@ -103,7 +113,7 @@ export function ExploreApp() {
   };
 
   return (
-    <div className="explore-root relative overflow-hidden" style={{ height: "calc(100dvh - var(--nav-h))" }}>
+    <div ref={root} className="explore-root relative overflow-hidden" style={{ height: "calc(100dvh - var(--nav-h))" }}>
       {st.view === "3d" ? (
         <Cosmos3D offsetRight={offset} />
       ) : st.view === "2d" ? (
@@ -117,11 +127,11 @@ export function ExploreApp() {
       )}
 
       {/* ── top-left: title and view controls ── */}
-      <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100vw-24px)] flex-col gap-2 sm:left-5 sm:top-5">
+      <div ref={head} className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100vw-24px)] flex-col gap-2 sm:left-5 sm:top-5">
         <div className="glass pointer-events-auto px-4 py-3.5 sm:px-5">
-          <p className="eyebrow !text-[10.5px]">The map · Veda → Upanishad → mantra</p>
+          <p className="map-head-extra eyebrow !text-[10.5px]">The map · Veda → Upanishad → mantra</p>
           <h1 className="display mt-0.5 text-[21px] sm:text-[24px]">{st.view === "focus" && selectedNode ? selectedNode.label : "Four Vedas, thirteen Upanishads"}</h1>
-          <p className="mt-1 hidden text-[12.5px] text-text-3 sm:block">
+          <p className="map-head-extra mt-1 hidden text-[12.5px] text-text-3 sm:block">
             {graph ? `${(counts.Verse ?? 0).toLocaleString()} passages · ${counts.Concept} concepts · ${counts.Story} stories · ${counts.Stem} key words · ${graph.edges.length.toLocaleString()} links` : "Loading…"}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -147,7 +157,7 @@ export function ExploreApp() {
             )}
           </div>
           {st.view === "focus" && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <div className="map-head-trail mt-2.5 flex flex-wrap items-center gap-1.5" data-idle={!st.selected && !st.trail.length ? "1" : undefined}>
               <button className="btn btn-ghost btn-sm !h-7" disabled={!st.trail.length} onClick={explore.back} aria-label="Back"><IconBack size={13} /> Back</button>
               <button className="btn btn-ghost btn-sm !h-7" disabled={!st.selected} onClick={explore.home}>Root map</button>
               <button className="btn btn-ghost btn-sm !h-7" onClick={() => explore.setDock("path")}><IconRoute size={13} /> Find a path</button>
@@ -286,7 +296,7 @@ function AskBar({ left, right, hasMessages }: { left: number; right: number; has
     <div className="pointer-events-none absolute bottom-3 z-10 flex justify-center px-3 sm:bottom-5" style={{ left, right }}>
       <div className="pointer-events-auto w-full max-w-[680px]">
         {!hasMessages && (
-          <div className="mb-2 hidden flex-wrap justify-center gap-1.5 md:flex">
+          <div className="map-suggest mb-2 hidden flex-wrap justify-center gap-1.5 md:flex">
             {SUGGESTIONS.slice(1, 4).map((q) => (
               <button key={q} className="glass chip-q" onClick={() => send(q)}>{q}</button>
             ))}

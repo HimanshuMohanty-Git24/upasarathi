@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { E } from "./helpers.ts";
-import { askNames, askRetrieve, askThemes, auditAnswer, composeOfflineAnswer } from "../src/lib/core/ask.ts";
+import { ASK_SECTIONS, ASK_SYSTEM, askNames, askRetrieve, askThemes, auditAnswer, composeOfflineAnswer } from "../src/lib/core/ask.ts";
 import { claudeParams, complete } from "../src/lib/core/complete.ts";
 import { chatBody, LlmError, needsKey, PROVIDER_ORDER, PROVIDERS } from "../src/lib/core/llm.ts";
 import { md } from "../harness/report.ts";
@@ -52,6 +52,25 @@ test("the offline answer cites only what the packet allows, and the audit keeps 
   assert.equal(a.stripped.length, 0);
   const forged = auditAnswer(E, `${a.text} See also [MuU 3.1.1].`, d);
   assert.ok(d.allowed.includes("MuU_3.1.1") || forged.stripped.includes("[MuU 3.1.1]"));
+});
+
+test("every answer has four parts in order: in short, what the Upanishads say, what you can do, TL;DR", () => {
+  // the model is told the exact headings the app styles
+  for (const h of ASK_SECTIONS) assert.ok(ASK_SYSTEM.includes(`### ${h}`), h);
+  // and the graph's own answer (what everyone without a key reads) has the same shape, for a dilemma, a concept and a story
+  for (const q of ["I was offered a job that pays double, but I'd stop doing work I care about.", "What is the difference between śreyas and preyas?", "Why did Virocana leave satisfied and Indra return?"]) {
+    const d = askRetrieve(E, q);
+    const text = composeOfflineAnswer(E, d);
+    const heads = [...text.matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+    assert.deepEqual(heads, [...ASK_SECTIONS], q);
+    // the summary is plain: no citations before the teaching
+    const short = text.split("### ")[1];
+    assert.doesNotMatch(short, /\[[A-Za-z]+[ :]/, q);
+    // steps are a numbered list; the TL;DR is one line
+    assert.match(text.split(`### ${ASK_SECTIONS[2]}`)[1], /^1\. /m, q);
+    assert.equal(text.split(`### ${ASK_SECTIONS[3]}\n`)[1].trim().split("\n").length, 1, q);
+    assert.equal(auditAnswer(E, text, d).stripped.length, 0, q);
+  }
 });
 
 // ── Providers ──

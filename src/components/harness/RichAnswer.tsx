@@ -12,25 +12,49 @@ export interface Highlight {
   title?: string;
 }
 
-export function RichAnswer({ text, cites = [], highlights = [], caret = false, className = "" }: { text: string; cites?: Citation[]; highlights?: Highlight[]; caret?: boolean; className?: string }) {
+/** The four parts of an Ask answer (see ASK_SECTIONS), recognised by their headings so each can be styled. */
+const SECTION_KIND: [RegExp, string][] = [
+  [/^in short\b/i, "short"],
+  [/^what the upanishads? says?\b/i, "say"],
+  [/^what you can do\b/i, "do"],
+  [/^tl;?\s?dr\b/i, "tldr"],
+];
+const kindOf = (heading: string) => SECTION_KIND.find(([re]) => re.test(heading.replace(/[*_]/g, "").trim()))?.[1];
+
+export function RichAnswer({ text, cites = [], highlights = [], caret = false, className = "", sections = false }: { text: string; cites?: Citation[]; highlights?: Highlight[]; caret?: boolean; className?: string; sections?: boolean }) {
   const blocks = toBlocks(text);
+  const inl = (s: string) => inline(s, cites, highlights);
+  const render = (b: Block, i: number) => {
+    const last = i === blocks.length - 1 && caret;
+    // headings are labels: no glossary underlines or emphasis markers inside them
+    if (b.kind === "h") return <h3 key={i}>{sections ? b.text.replace(/\*\*|__|[*_]/g, "") : inl(b.text)}</h3>;
+    if (b.kind === "quote") return <blockquote key={i}>{inl(b.text)}</blockquote>;
+    if (b.kind === "ul") return <ul key={i} className={last ? "caret" : ""}>{b.items.map((t, j) => <li key={j}>{inl(t)}</li>)}</ul>;
+    if (b.kind === "ol") return <ol key={i} className={last ? "caret" : ""}>{b.items.map((t, j) => <li key={j}>{inl(t)}</li>)}</ol>;
+    if (b.kind === "table")
+      return (
+        <table key={i}>
+          <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => (j === 0 ? <th key={k}>{inl(c)}</th> : <td key={k}>{inl(c)}</td>))}</tr>)}</tbody>
+        </table>
+      );
+    return <p key={i} className={last ? "caret" : ""}>{inl("text" in b ? b.text : "")}</p>;
+  };
+  // Sectioned: every heading opens a <section data-kind>, so the summary, the steps and the TL;DR can each look like what they are.
+  const groups: { kind?: string; items: [Block, number][] }[] = [];
+  blocks.forEach((b, i) => {
+    if (sections && b.kind === "h") groups.push({ kind: kindOf(b.text), items: [[b, i]] });
+    else if (groups.length) groups[groups.length - 1].items.push([b, i]);
+    else groups.push({ items: [[b, i]] });
+  });
   return (
     <div className={`answer ${className}`}>
-      {blocks.map((b, i) => {
-        const last = i === blocks.length - 1 && caret;
-        const inl = (s: string) => inline(s, cites, highlights);
-        if (b.kind === "h") return <h3 key={i}>{inl(b.text)}</h3>;
-        if (b.kind === "quote") return <blockquote key={i}>{inl(b.text)}</blockquote>;
-        if (b.kind === "ul") return <ul key={i} className={last ? "caret" : ""}>{b.items.map((t, j) => <li key={j}>{inl(t)}</li>)}</ul>;
-        if (b.kind === "ol") return <ol key={i} className={last ? "caret" : ""}>{b.items.map((t, j) => <li key={j}>{inl(t)}</li>)}</ol>;
-        if (b.kind === "table")
-          return (
-            <table key={i}>
-              <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => (j === 0 ? <th key={k}>{inl(c)}</th> : <td key={k}>{inl(c)}</td>))}</tr>)}</tbody>
-            </table>
-          );
-        return <p key={i} className={last ? "caret" : ""}>{inl("text" in b ? b.text : "")}</p>;
-      })}
+      {sections
+        ? groups.map((g, k) => (
+            <section key={k} data-kind={g.kind}>
+              {g.items.map(([b, i]) => render(b, i))}
+            </section>
+          ))
+        : blocks.map(render)}
       {!blocks.length && caret && <p className="caret" />}
     </div>
   );

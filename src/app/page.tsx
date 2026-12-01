@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getCorpus, getFacts, getGraph, getIndex, getPaths } from "@/lib/server/data";
 import { VEDA_ORDER } from "@/lib/core/layout";
-import type { GEdge, GNode } from "@/lib/core/types";
 import { Art } from "@/components/ui/Art";
-import { AskOpen, HomeAsk, HomeReady, VedaMiniMap } from "@/components/home/HomeClient";
+import { AskOpen, HomeAsk, HomeReady } from "@/components/home/HomeClient";
+import { VedaMap, type VedaGroup } from "@/components/home/VedaMap";
 import { AudioButton } from "@/components/verse/AudioButton";
 import { CiteChip } from "@/components/verse/Drawer";
 import { SUGGESTIONS } from "@/components/ask/suggestions";
@@ -23,11 +23,15 @@ export default function Home() {
   const chariot = verse("katha", "KaU_1.3.3");
   const horses = verse("katha", "KaU_1.3.4");
   // The Veda → Upanishad map: the four Vedas, and the thirteen texts that distil them (Śukla before Kṛṣṇa).
-  const vedaNodes: GNode[] = [
-    ...VEDA_ORDER.map((v) => graph.nodes.find((n) => n.id === `veda:${v}`)!),
-    ...VEDA_ORDER.flatMap((v) => ix.texts.filter((t) => t.lineage?.veda === v).sort((x, y) => (y.lineage?.section ?? "").localeCompare(x.lineage?.section ?? "") || x.order - y.order)).map((t) => graph.nodes.find((n) => n.id === `up:${t.id}`)!),
-  ].filter(Boolean).map((n) => ({ ...n, sub: undefined }));
-  const vedaEdges: GEdge[] = ix.texts.map((t) => ({ s: `veda:${t.lineage?.veda}`, t: `up:${t.id}`, type: "PART_OF", basis: "text" }));
+  const vedaGroups: VedaGroup[] = VEDA_ORDER.flatMap((v) => {
+    const veda = graph.nodes.find((n) => n.id === `veda:${v}`);
+    if (!veda) return [];
+    const texts = ix.texts
+      .filter((t) => t.lineage?.veda === v)
+      .sort((x, y) => (y.lineage?.section ?? "").localeCompare(x.lineage?.section ?? "") || x.order - y.order)
+      .map((t) => ({ id: t.id, iast: t.iast, section: t.lineage?.sectionLabel?.split(" ")[0] }));
+    return [{ id: v, label: veda.label, texts }];
+  });
   const quiet = "btn btn-outline btn-lg !border-[rgba(255,255,255,0.3)] !text-white hover:!bg-[rgba(255,255,255,0.08)]";
 
   return (
@@ -46,7 +50,7 @@ export default function Home() {
             <p className="rise rise-3 mt-6 max-w-[660px] text-[clamp(16px,1.25vw,19px)] leading-relaxed text-[rgba(241,239,233,0.86)]">
               Each Upanishad closes a Veda: its <i>Vedānta</i>, the end of the Veda, and its <i>sāra</i>, the essence. Here are all thirteen, every passage in Devanagari, IAST and English, with the chant, Śaṅkara&apos;s commentary, and a map that traces each one back to the Veda it distils.
             </p>
-            <div className="rise rise-4 mt-8 flex flex-wrap items-center gap-3">
+            <div className="cta-row rise rise-4 mt-8 flex flex-wrap items-center gap-3">
               <Link href={`/paths/${quick.id}`} className="btn btn-accent btn-lg"><IconRoute size={18} /> Start a {quick.minutes}-Min Guided Path</Link>
               <Link href="/u" className={quiet}><IconBook size={17} /> Browse the 13 Upanishads</Link>
               <Link href="/map" className={quiet}><IconOrbit size={17} /> Explore the Graph</Link>
@@ -86,13 +90,13 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="cta-row mt-8 flex flex-wrap gap-3">
               <Link href="/map?roots=1" className="btn btn-accent btn-lg"><IconMap size={17} /> Explore the Graph</Link>
               <Link href="/u" className="btn btn-lg"><IconBook size={17} /> The library</Link>
             </div>
           </div>
-          <div className="card overflow-hidden p-2">
-            <VedaMiniMap nodes={vedaNodes} edges={vedaEdges} height={660} />
+          <div className="card p-3 sm:p-5 lg:p-6">
+            <VedaMap groups={vedaGroups} />
           </div>
         </div>
       </section>
@@ -118,7 +122,7 @@ export default function Home() {
             <li><b className="text-text">Śaṅkara&apos;s commentary</b> on {facts.bhashyaVerses.toLocaleString()} passages</li>
             <li><b className="text-text">The chant</b> for {facts.audioVerses} mantras, with speed and loop</li>
           </ul>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="cta-row mt-8 flex flex-wrap gap-3">
             <Link href="/u/mundaka/3.1.1" className="btn btn-lg"><IconBook size={17} /> Open the reader</Link>
             <AskOpen question="Explain the two birds on one tree." className="btn btn-ghost btn-lg">Ask about the two birds <IconArrow size={15} /></AskOpen>
           </div>
@@ -231,7 +235,7 @@ export default function Home() {
           <p className="mx-auto mt-5 max-w-[54ch] text-[17px] leading-relaxed text-[rgba(241,239,233,0.85)]">
             “Arise, awake, and learn by approaching the exalted ones.” The Upanishads were taught like this: a few students, a teacher, a question. Bring yours. <CiteChip id="KaU_1.3.14" label="KaU 1.3.14" />
           </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <div className="cta-row mx-auto mt-9 flex max-w-[480px] flex-wrap justify-center gap-3 sm:max-w-none">
             <Link href={`/paths/${quick.id}`} className="btn btn-accent btn-lg"><IconRoute size={18} /> Start the {quick.minutes}-minute path</Link>
             <AskOpen className={quiet}><IconChat size={17} /> Ask a question</AskOpen>
           </div>

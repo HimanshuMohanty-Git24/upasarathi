@@ -33,10 +33,14 @@ export function Term({ id, children }: { id: string; children?: ReactNode }) {
   const ref = useRef<HTMLButtonElement>(null);
   const hover = useRef<ReturnType<typeof setTimeout> | null>(null);
   const place = useCallback(() => {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r) return;
-    const up = r.bottom + 150 > window.innerHeight;
-    setPos({ x: Math.min(Math.max(12, r.left), window.innerWidth - 352), y: up ? r.top - 8 : r.bottom + 8, up });
+    const b = ref.current?.getBoundingClientRect();
+    if (!b) return;
+    // On very large screens the page is zoomed (globals.css): measure in screen pixels, place in CSS pixels.
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z };
+    const vw = window.innerWidth / z;
+    const up = r.bottom + 150 > window.innerHeight / z;
+    setPos({ x: Math.min(Math.max(12, r.left), vw - Math.min(352, vw - 12)), y: up ? r.top - 8 : r.bottom + 8, up });
   }, []);
   useEffect(() => {
     if (!open) return;

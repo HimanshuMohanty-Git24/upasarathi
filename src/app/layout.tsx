@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 };
 
 // Before first paint: the pinned theme (dark unless the reader chose light); capture mode for video (?capture=1, also ?theme=light|dark).
-const boot = `try{var q=new URLSearchParams(location.search),d=document.documentElement,p=q.get('theme')||localStorage.getItem('upasarathi:theme');d.dataset.theme=p==='light'?'light':'dark';if(q.get('capture')==='1')d.dataset.capture='1';var h=localStorage.getItem('upasarathi:hide');if(h)d.dataset.hide=h}catch(e){}`;
+const boot = `try{var q=new URLSearchParams(location.search),d=document.documentElement,p=q.get('theme')||localStorage.getItem('upasarathi:theme');d.dataset.theme=p==='light'?'light':'dark';d.dataset.route=location.pathname.indexOf('/map')===0?'map':'page';if(q.get('capture')==='1')d.dataset.capture='1';var h=localStorage.getItem('upasarathi:hide');if(h)d.dataset.hide=h}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { glossary } = getIndex();

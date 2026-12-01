@@ -8,13 +8,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph3D, { type ForceGraphMethods, type LinkObject, type NodeObject } from "react-force-graph-3d";
 import * as THREE from "three";
 import SpriteText from "three-spritetext";
-import { loadGraph, loadKb, loadLayout } from "@/lib/client/data";
+import { loadGraph, loadIndex, loadLayout, loadVerses } from "@/lib/client/data";
 import { useAsk } from "@/lib/client/ask-store";
 import { explore, useExplore } from "@/lib/client/explore-store";
 import { useTheme } from "@/lib/client/theme";
 import { useReady } from "@/lib/client/capture";
 import { CORE_RINGS as LAYOUT_RINGS, RING_R } from "@/lib/core/layout";
-import type { GNode as DNode, GraphData, KnowledgeBase, NodeType, Rel } from "@/lib/core/types";
+import type { GNode as DNode, GraphData, KbIndex, NodeType, Rel, VerseLite } from "@/lib/core/types";
 import { nodeColor } from "./palette";
 
 type NodeT = { id: string; t: NodeType; d: DNode; deg: number };
@@ -34,6 +34,9 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** The mantras' halo strength (dark theme) and size in world units, shared by every mantra in the batched layer. */
+const VERSE_HALO = 0.16;
+const VERSE_HALO_SIZE = 11;
 const KIND: Record<NodeType, string> = { Veda: "Veda", Upanishad: "Upanishad", Verse: "Mantra", Concept: "Concept", Dilemma: "Human situation", Axis: "Alignment axis", Story: "Story", Person: "Person", External: "Elsewhere in the tradition", Stem: "Word" };
 
 // ── shared GPU resources ─────────────────────────────────────────────────────────────────────────────
@@ -142,7 +145,9 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [graph, setGraph] = useState<GraphData | null>(null);
-  const [kb, setKb] = useState<KnowledgeBase | null>(null);
+  // Only the small index (text names, Devanagari titles) is needed to draw; passage text for tooltips is fetched per
+  // Upanishad on first hover, so the cosmos never waits for the whole corpus.
+  const [ix, setIx] = useState<KbIndex | null>(null);
   const [layout, setLayout] = useState<Record<string, [number, number, number]> | null>(null);
   const { selected, colorBy, hidden, autoRotate, camera, flyTo, roots, path } = useExplore();
   const { highlight } = useAsk();
@@ -156,7 +161,7 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   useEffect(() => {
     loadGraph().then(setGraph);
     loadLayout().then(setLayout);
-    loadKb().then(setKb);
+    loadIndex().then(setIx);
     setReduceMotion(matchMedia("(prefers-reduced-motion: reduce)").matches);
     setCoarse(matchMedia("(pointer: coarse)").matches);
     const css = getComputedStyle(document.documentElement);
@@ -176,7 +181,8 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   // ── nodes and links, at their precomputed places ──
   const nodeCache = useRef(new Map<string, N>());
   const base = useMemo(() => {
-    if (!graph || !layout) return null;
+    // Wait for all three small files, so the scene is built exactly once.
+    if (!graph || !layout || !ix) return null;
     const deg = new Map<string, number>();
     for (const e of graph.edges) {
       if (STRUCT.has(e.type)) continue;
@@ -207,7 +213,7 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
       (adj.get(l.t) ?? adj.set(l.t, []).get(l.t)!).push({ to: l.s, key: l.key });
     }
     return { nodes, links: drawn, adj, maxDeg };
-  }, [graph, layout]);
+  }, [graph, layout, ix]);
 
   const data = useMemo(() => {
     if (!base) return { nodes: [] as N[], links: [] as LinkRec[] };
@@ -270,25 +276,33 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   // ── node objects ──
   const visuals = useRef(new Map<string, Vis>());
   const live = useRef<{ emphasis: Emphasis | null; selected: string | null; hover: string | null; dirty: boolean; dark: boolean }>({ emphasis: null, selected: null, hover: null, dirty: true, dark: true });
-  const texts = useMemo(() => new Map((kb?.texts ?? []).map((t) => [t.id, t])), [kb]);
+  const texts = useMemo(() => new Map((ix?.texts ?? []).map((t) => [t.id, t])), [ix]);
   const nodeObject = useCallback(
     (n: N) => {
       const color = nodeColor({ type: n.t, up: n.d.up, id: n.id }, colorBy, dark);
       const r = radiusOf(n, base?.maxDeg ?? 1);
       const group = new THREE.Group();
       let mesh: THREE.Mesh | null = null;
-      {
-        mesh = new THREE.Mesh(geo(n.t === "Story" ? "oct" : n.t === "Verse" || n.t === "Stem" ? "lo" : n.t === "Upanishad" || n.t === "Veda" ? "hi" : "mid"), material(color, "base"));
+      let halo: THREE.Sprite | null = null;
+      // a soft light around every point (additive in the dark; a faint wash in the light theme)
+      const haloOp = n.t === "Upanishad" || n.t === "Veda" ? 0.62 : n.t === "Axis" ? 0.5 : n.t === "Verse" ? 0.16 : n.t === "Concept" ? 0.32 : 0.24;
+      if (n.t === "Verse") {
+        // The 1,706 mantras are drawn together by the batched layers below (two draw calls instead of 3,400). Each keeps
+        // an invisible proxy here, so hover and click still find it (three.js raycasts hidden meshes).
+        const proxy = new THREE.Mesh(geo("lo"), material(color, "base"));
+        proxy.scale.setScalar(Math.max(r, 2.4));
+        proxy.visible = false;
+        group.add(proxy);
+      } else {
+        mesh = new THREE.Mesh(geo(n.t === "Story" ? "oct" : n.t === "Stem" ? "lo" : n.t === "Upanishad" || n.t === "Veda" ? "hi" : "mid"), material(color, "base"));
         mesh.scale.setScalar(n.t === "Dilemma" ? r * 0.4 : r);
         if (n.t === "Story") mesh.rotation.set(0.3, 0.6, 0);
         group.add(mesh);
+        halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color, transparent: true, depthWrite: false, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: dark ? haloOp : haloOp * 0.3 }));
+        const hs = n.t === "Upanishad" || n.t === "Veda" ? r * 7.5 : r * 5.2;
+        halo.scale.set(hs, hs, 1);
+        group.add(halo);
       }
-      // a soft light around every point (additive in the dark; a faint wash in the light theme)
-      const haloOp = n.t === "Upanishad" || n.t === "Veda" ? 0.62 : n.t === "Axis" ? 0.5 : n.t === "Verse" ? 0.16 : n.t === "Concept" ? 0.32 : 0.24;
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color, transparent: true, depthWrite: false, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: dark ? haloOp : haloOp * 0.3 }));
-      const hs = n.t === "Upanishad" || n.t === "Veda" ? r * 7.5 : n.t === "Verse" ? r * 5.5 : r * 5.2;
-      halo.scale.set(hs, hs, 1);
-      group.add(halo);
       let ringS: THREE.Sprite | null = null;
       if (n.t === "Upanishad" || n.t === "Veda" || n.t === "Axis" || n.t === "Dilemma" || n.t === "External") {
         const w = n.t === "Dilemma" ? 0.2 : n.t === "Axis" ? 0.12 : 0.06;
@@ -338,6 +352,8 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   }, [emphasis, selected, hoverId, dark, nodeObject]);
 
   const selMark = useRef<THREE.Sprite | null>(null);
+  // The mantras as one instanced mesh and one point cloud of halos; reconcile() recolours them like the other nodes.
+  const verseLayer = useRef<{ ids: string[]; mesh: THREE.InstancedMesh; halos: THREE.Points; base: THREE.Color[] } | null>(null);
   const reconcile = useCallback(() => {
     const { emphasis: e, selected: sel, hover: hov, dark: dk } = live.current;
     for (const [id, v] of visuals.current) {
@@ -346,6 +362,24 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
       if (v.mesh) v.mesh.material = material(v.color, on ? (focus ? "focus" : "base") : "dim");
       if (v.halo) (v.halo.material as THREE.SpriteMaterial).opacity = (dk ? v.haloOp : v.haloOp * 0.3) * (on ? (focus ? 1.5 : 1) : 0.12);
       if (v.ringS) (v.ringS.material as THREE.SpriteMaterial).opacity = on ? (v.t === "Dilemma" ? 0.95 : 0.6) : 0.07;
+    }
+    const vl = verseLayer.current;
+    if (vl) {
+      // dimmed = blended toward the background (what the old per-mantra transparency looked like), focused = brighter
+      const bg = new THREE.Color(dk ? "#070908" : "#f3f2ee");
+      const c = new THREE.Color();
+      const rgba = vl.halos.geometry.getAttribute("color") as THREE.BufferAttribute;
+      vl.ids.forEach((id, i) => {
+        const on = !e || e.nodes.has(id);
+        const focus = !!e && on && (id === sel || id === hov || e.kind === "answer");
+        c.copy(vl.base[i]);
+        if (!on) c.lerp(bg, dk ? 0.86 : 0.82);
+        else if (focus) c.multiplyScalar(1.3);
+        vl.mesh.setColorAt(i, c);
+        rgba.setW(i, (dk ? VERSE_HALO : VERSE_HALO * 0.3) * (on ? (focus ? 1.5 : 1) : 0.12));
+      });
+      if (vl.mesh.instanceColor) vl.mesh.instanceColor.needsUpdate = true;
+      rgba.needsUpdate = true;
     }
     const target = sel ? visuals.current.get(sel) : undefined;
     let m = selMark.current;
@@ -417,7 +451,10 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
     for (const o of group.children) o.raycast = () => {};
     scene.add(group);
     const r = fg.renderer();
-    r.setPixelRatio(Math.min(coarse ? 1.5 : 2, window.devicePixelRatio || 1));
+    // A modest machine (few cores or little memory) draws at a lower pixel ratio, so orbiting stays smooth.
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const modest = (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
+    r.setPixelRatio(Math.min(modest ? 1.25 : coarse ? 1.5 : 2, window.devicePixelRatio || 1));
     r.toneMapping = THREE.NoToneMapping;
     wake(1200);
     return () => {
@@ -429,6 +466,67 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dark, base, coarse]);
+
+  // ── the mantras, batched: one instanced sphere mesh and one cloud of halos for all 1,706 ──
+  useEffect(() => {
+    const fg = fgRef.current;
+    if (!fg || !base) return;
+    const verses = data.nodes.filter((n) => n.t === "Verse");
+    if (!verses.length) return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.08, emissive: 0xffffff, emissiveIntensity: dark ? 0.42 : 0.04 });
+    // each mantra glows in its own colour, as the separate materials did
+    mat.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;");
+    };
+    mat.customProgramCacheKey = () => "cosmos-verse";
+    const mesh = new THREE.InstancedMesh(geo("lo"), mat, verses.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const s = new THREE.Vector3();
+    const pos = new Float32Array(verses.length * 3);
+    const rgba = new Float32Array(verses.length * 4);
+    const cols: THREE.Color[] = [];
+    verses.forEach((n, i) => {
+      p.set(n.fx ?? 0, n.fy ?? 0, n.fz ?? 0);
+      m.compose(p, q, s.setScalar(radiusOf(n, base.maxDeg)));
+      mesh.setMatrixAt(i, m);
+      const c = new THREE.Color(nodeColor({ type: n.t, up: n.d.up, id: n.id }, colorBy, dark));
+      cols.push(c);
+      mesh.setColorAt(i, c);
+      pos.set([p.x, p.y, p.z], i * 3);
+      rgba.set([c.r, c.g, c.b, dark ? VERSE_HALO : VERSE_HALO * 0.3], i * 4);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mesh.raycast = () => {};
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(rgba, 4));
+    // a point's size in world units is size / tan(fov / 2): this matches the old per-mantra halo sprites
+    const fov = (fg.camera() as THREE.PerspectiveCamera).fov || 50;
+    const halos = new THREE.Points(g, new THREE.PointsMaterial({ map: glow(), size: VERSE_HALO_SIZE / Math.tan((fov * Math.PI) / 360), sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    halos.raycast = () => {};
+    const group = new THREE.Group();
+    group.name = "cosmos-verses";
+    group.add(mesh, halos);
+    const scene = fg.scene();
+    scene.add(group);
+    const layer = { ids: verses.map((n) => n.id), mesh, halos, base: cols };
+    verseLayer.current = layer;
+    live.current.dirty = true;
+    wake(800);
+    return () => {
+      scene.remove(group);
+      mesh.dispose();
+      mat.dispose();
+      g.dispose();
+      (halos.material as THREE.Material).dispose();
+      if (verseLayer.current === layer) verseLayer.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, base, dark, colorBy]);
 
   // ── links, batched by visual class (868 links → a handful of draw calls), tinted by the nodes they join ──
   useEffect(() => {
@@ -727,7 +825,22 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
   }, [wake]);
 
   // ── tooltips, hover, click ──
-  const verseText = useMemo(() => new Map((kb?.verses ?? []).map((v) => [v.id, v])), [kb]);
+  // Passage text for tooltips, one Upanishad at a time (its file is fetched the first time one of its mantras is near).
+  const [verseText, setVerseText] = useState(() => new Map<string, VerseLite>());
+  const asked = useRef(new Set<string>());
+  const needVerses = useCallback((up?: string) => {
+    if (!up || asked.current.has(up)) return;
+    asked.current.add(up);
+    loadVerses(up).then(
+      (vs) =>
+        setVerseText((m) => {
+          const next = new Map(m);
+          for (const v of vs) next.set(v.id, v);
+          return next;
+        }),
+      () => asked.current.delete(up),
+    );
+  }, []);
   const tooltip = useCallback(
     (n: N) => {
       if (coarse) return "";
@@ -736,6 +849,7 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
       const kind = `<div class="t"><i style="background:${color}"></i>${esc(KIND[n.t])}</div>`;
       if (n.t === "Verse") {
         const v = verseText.get(n.id);
+        if (!v) needVerses(d.up);
         const t = texts.get(d.up ?? "");
         const sa = v?.sa ? v.sa.split(/\s+/).slice(0, 9).join(" ") : "";
         return `<div class="cos-tip">${kind}<div class="h">${esc(d.label)} <span class="m">${esc(t ? `${t.iast} Upaniṣad` : "")}</span></div>${sa ? `<div class="deva">${esc(sa)}…</div>` : ""}<div class="s">${esc((v?.tr || d.sub || "").slice(0, 170))}${(v?.tr || d.sub || "").length > 170 ? "…" : ""}</div></div>`;
@@ -746,18 +860,19 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
       }
       return `<div class="cos-tip">${kind}<div class="h">${esc(d.label)}</div>${d.sub ? `<div class="s">${esc(d.sub.slice(0, 200))}</div>` : ""}</div>`;
     },
-    [coarse, verseText, texts],
+    [coarse, verseText, texts, needVerses],
   );
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onHover = useCallback(
     (n: N | null) => {
       if (coarse) return;
+      if (n && (n.t === "Verse" || n.t === "Upanishad")) needVerses(n.d.up);
       if (wrapRef.current) wrapRef.current.style.cursor = n ? "pointer" : "";
       if (hoverTimer.current) clearTimeout(hoverTimer.current);
       const id = n ? String(n.id) : null;
       hoverTimer.current = setTimeout(() => setHoverId(id), id ? 60 : 140);
     },
-    [coarse],
+    [coarse, needVerses],
   );
   const onClick = useCallback(
     (n: N) => {
@@ -780,6 +895,17 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
     return () => clearTimeout(t);
   }, [base, fgData]);
   useReady(drawn);
+  // Once the cosmos is on screen and the browser is idle, fetch the passage text for tooltips in the background
+  // (not on a slow or data-saving connection: there it arrives per Upanishad, on first hover).
+  useEffect(() => {
+    if (!drawn || coarse || !ix) return;
+    const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (c?.saveData || /(^|-)(2g|3g)$/.test(c?.effectiveType ?? "")) return;
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = idle(() => ix.texts.forEach((t) => needVerses(t.id)));
+    return () => cancel(id);
+  }, [drawn, coarse, ix, needVerses]);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __cosmos: fgRef.current });
   });
@@ -794,6 +920,11 @@ export default function Cosmos3D({ preview = false, offsetRight = 0, onPick }: {
       onPointerMove={() => wake(900)}
       onWheel={() => wake(1200)}
     >
+      {!base && (
+        <div className="absolute inset-0 grid place-items-center">
+          <p className="thinking text-[14px] text-text-3">Gathering the cosmos</p>
+        </div>
+      )}
       {base && (
         <ForceGraph3D<NodeT, LinkT>
           ref={fgRef}
