@@ -1,11 +1,21 @@
 import { Ready } from "@/components/ui/Ready";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getPaths } from "@/lib/server/data";
 import { Art } from "@/components/ui/Art";
 import { IconArrow } from "@/components/ui/Icons";
 
-export const metadata: Metadata = { title: "Guided paths" };
+export const metadata: Metadata = {
+  title: "Guided paths",
+  ...share({
+    title: "Five minutes with the Upanishads · guided paths on UpaSārathi",
+    description: "Short guided walks through the Upanishads, 5 to 12 minutes each: the two roads, the chariot of the mind, Indra and Virocana, the five sheaths, the four states. A reflection at every step.",
+    image: "/og/paths.jpg",
+    alt: "Guided paths through the Upanishads: a teacher and students beneath a banyan by a river.",
+    path: "/paths",
+  }),
+};
 
 export default function PathsPage() {
   const paths = getPaths();

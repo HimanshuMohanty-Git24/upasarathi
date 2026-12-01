@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getCorpus, getFacts, getGraph, getIndex, getPaths } from "@/lib/server/data";
 import { VEDA_ORDER } from "@/lib/core/layout";
 import { Art } from "@/components/ui/Art";
@@ -12,6 +13,10 @@ import { IconArrow, IconBook, IconChat, IconMap, IconOrbit, IconRoute, IconScale
 
 // The front door is the Upanishads themselves: the Vedas they distil, the texts, the ways in. The Alignment Harness
 // is a lab built on the same graph and lives in its own tab, with one quiet pointer lower on this page.
+// The home page shares the root layout's preview (public/og/home.jpg) and only names its own address (an openGraph
+// block here would replace the root's whole, image and all).
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
 export default function Home() {
   const facts = getFacts();
   const ix = getIndex();

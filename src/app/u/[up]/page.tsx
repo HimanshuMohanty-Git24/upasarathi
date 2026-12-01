@@ -2,6 +2,7 @@ import { Ready } from "@/components/ui/Ready";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getCorpus, getIndex, getText } from "@/lib/server/data";
 import { emblemMotif, UpanishadEmblem } from "@/components/art/UpanishadEmblem";
 import { AskOpen } from "@/components/home/HomeClient";
@@ -17,9 +18,19 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ up: string }> }): Promise<Metadata> {
   const { up } = await params;
   const t = getText(up);
-  const root = t?.lineage ? [`Rooted in the ${t.lineage.vedaLabel}`, sectionOf(t)].filter(Boolean).join(" · ") : "";
-  const og = `/og?t=${encodeURIComponent(`${t?.iast} Upaniṣad`)}&s=${encodeURIComponent(t?.tagline ?? "")}&d=${encodeURIComponent(t?.sa ?? "")}&up=${encodeURIComponent(up)}&r=${encodeURIComponent(root)}`;
-  return { title: `${t?.iast ?? ""} Upaniṣad`, description: t?.tagline, openGraph: { images: [{ url: og, width: 1200, height: 630 }] }, twitter: { card: "summary_large_image", images: [og] } };
+  if (!t) return {};
+  const root = t.lineage ? [`Rooted in the ${t.lineage.vedaLabel}`, sectionOf(t)].filter(Boolean).join(" · ") : "";
+  return {
+    title: `${t.iast} Upaniṣad`,
+    ...share({
+      title: `${t.iast} Upaniṣad (${t.sa}) · UpaSārathi`,
+      description: `${t.tagline} All ${t.count} passages in Sanskrit and English, with the chant and Śaṅkara’s commentary.`,
+      // drawn ahead of time by scripts/og/render.mjs, with the Devanagari name (which /og cannot shape)
+      image: `/og/u/${t.id}.jpg`,
+      alt: `${t.iast} Upaniṣad, ${t.sa}: ${t.tagline}${root ? ` ${root}.` : ""}`,
+      path: `/u/${t.id}`,
+    }),
+  };
 }
 
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-");

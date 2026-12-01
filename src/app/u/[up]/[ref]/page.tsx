@@ -2,6 +2,7 @@ import { Ready } from "@/components/ui/Ready";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getBhashya, getCorpus, getDarshanas, getGraph, getIndex, getText } from "@/lib/server/data";
 import { Darshanas } from "@/components/verse/Darshanas";
 import { REL_LABEL } from "@/lib/core/graph";
@@ -30,10 +31,21 @@ export async function generateMetadata({ params }: { params: Promise<{ up: strin
   const { up, ref } = await params;
   const t = getText(up);
   const v = getCorpus(up).find((x) => x.ref === ref);
-  const title = `${t?.iast} Upaniṣad ${refLabel(ref)}`;
-  const root = t?.lineage ? [`Rooted in the ${t.lineage.vedaLabel}`, t.lineage.sectionLabel ? `${t.lineage.sectionLabel.split(" ")[0]} section` : null].filter(Boolean).join(" · ") : "";
-  const og = `/og?t=${encodeURIComponent(`${t?.abbrev} ${refLabel(ref)}`)}&s=${encodeURIComponent((v?.tr?.text ?? v?.iast.join(" ") ?? "").slice(0, 220))}&d=${encodeURIComponent(v?.sa[0] ?? "")}&up=${encodeURIComponent(up)}&r=${encodeURIComponent(root)}`;
-  return { title, description: v?.tr?.text.slice(0, 160), openGraph: { title, images: [{ url: og, width: 1200, height: 630 }] }, twitter: { card: "summary_large_image", images: [og] } };
+  if (!t || !v) return {};
+  const title = `${t.iast} Upaniṣad ${refLabel(ref)}`;
+  // the passage's own preview, drawn on demand by /og: its first line in IAST and its translation as a quote
+  const words = v.tr?.text ?? v.iast.join(" ");
+  const og = `/og?up=${encodeURIComponent(up)}&t=${encodeURIComponent(`${t.iast} Upaniṣad · ${refLabel(ref)}`)}&i=${encodeURIComponent((v.iast[0] ?? "").replace(/\s*[|।॥]+.*$/, ""))}&s=${encodeURIComponent(words.slice(0, 240))}`;
+  return {
+    title,
+    ...share({
+      title: `${title} · UpaSārathi`,
+      description: `“${words.length > 150 ? `${words.slice(0, 147).replace(/\s+\S*$/, "")}…` : words}” Read it in Sanskrit with the chant and Śaṅkara’s commentary.`,
+      image: og,
+      alt: `${title}: ${words.slice(0, 140)}`,
+      path: `/u/${up}/${ref}`,
+    }),
+  };
 }
 
 export default async function VersePage({ params }: { params: Promise<{ up: string; ref: string }> }) {

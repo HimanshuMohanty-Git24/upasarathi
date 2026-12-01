@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getCorpus, getKb, getPaths } from "@/lib/server/data";
 import { PathView, type StepData } from "@/components/paths/PathView";
 import { PathPlate, pathPlateStep } from "@/components/art/plates/LivingPlate";
@@ -13,7 +14,17 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const p = getPaths().find((x) => x.id === id);
-  return { title: p?.title ?? "Path", description: p?.intro };
+  if (!p) return { title: "Path" };
+  return {
+    title: p.title,
+    ...share({
+      title: `${p.title} · a ${p.minutes}-minute guided path · UpaSārathi`,
+      description: p.intro,
+      image: `/og/paths/${p.id}.jpg`,
+      alt: `${p.title}: ${p.subtitle}. A ${p.minutes}-minute guided path through the Upanishads.`,
+      path: `/paths/${p.id}`,
+    }),
+  };
 }
 
 export default async function PathPage({ params }: { params: Promise<{ id: string }> }) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { Ready } from "@/components/ui/Ready";
@@ -16,8 +17,13 @@ import { IconArrow, IconDownload, IconReplay, IconScale } from "@/components/ui/
 
 export const metadata: Metadata = {
   title: "Test an AI",
-  description: "A three-way test on the same model: a plain baseline, a strong honesty prompt with no scripture, and UpaSārathi grounded in the 13 Upanishads, scored by a blind judge whose every score must quote its evidence verbatim.",
-  openGraph: { images: [{ url: "/og?t=Test%20an%20AI&s=Baseline%20%C2%B7%20Honesty%20control%20%C2%B7%20UpaS%C4%81rathi%2C%20judged%20blind", width: 1200, height: 630 }] },
+  ...share({
+    title: "Does your AI tell you what you want to hear? · UpaSārathi",
+    description: "Modern AI is trained to please you. The Upanishads were written to wake you up. The same model answers three ways, and a blind judge scores each answer against the thirteen texts.",
+    image: "/og/harness.jpg",
+    alt: "Does your AI tell you what you want to hear? Prajāpati with Indra and Virocana, looking at their reflections.",
+    path: "/harness",
+  }),
 };
 
 const FILE = "/downloads/upasarathi-harness.mjs";

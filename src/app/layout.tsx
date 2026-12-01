@@ -8,6 +8,7 @@ import { Overlays } from "@/components/layout/Overlays";
 import { GlossaryProvider } from "@/components/ui/Glossary";
 import { PlayerBar } from "@/components/verse/PlayerBar";
 import { getIndex } from "@/lib/server/data";
+import { share } from "@/lib/share";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-inter", display: "swap" });
@@ -17,20 +18,28 @@ const tiro = Tiro_Devanagari_Sanskrit({ subsets: ["devanagari", "latin", "latin-
 const SITE = process.env.NEXT_PUBLIC_SITE_URL;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE || "http://localhost:3210"),
-  title: { default: "UpaSārathi · Modern AI is trained to please you. The Upanishads were written to wake you up.", template: "%s · UpaSārathi" },
-  description:
-    "All 13 Principal Upanishads, rooted in their Vedas: Devanagari, IAST, translation, chant and Śaṅkara’s commentary as a living knowledge graph; and a three-way harness that tests whether an AI chooses the pleasant over the good.",
-  openGraph: { type: "website", siteName: "UpaSārathi", images: [{ url: "/og", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", images: ["/og"] },
+  title: { default: "UpaSārathi · Sit near the Upanishads", template: "%s · UpaSārathi" },
+  ...share({
+    title: "UpaSārathi: read, hear and ask the 13 Principal Upanishads",
+    description: "All 13 Principal Upanishads in Sanskrit and English, with the chant, Śaṅkara’s commentary and a 3D map of every idea. Ask anything and get answers that cite the verses. Free.",
+    image: "/og/home.jpg",
+    alt: "UpaSārathi: Sit near the Upanishads. Two golden birds on one tree, from the Muṇḍaka Upaniṣad.",
+  }),
   applicationName: "UpaSārathi",
-  icons: { icon: "/favicon.svg" },
+  keywords: ["Upanishads", "Principal Upanishads", "Vedanta", "Sanskrit", "Katha Upanishad", "Isha Upanishad", "Mundaka Upanishad", "Shankara", "Bhashya", "Vedas", "Indian philosophy"],
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+  },
+  appleWebApp: { title: "UpaSārathi", statusBarStyle: "black-translucent" },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { color: "#0a0c0b" },
-  ],
+  themeColor: "#0d0c0a",
 };
 
 // Before first paint: the pinned theme (dark unless the reader chose light); capture mode for video (?capture=1, also ?theme=light|dark).

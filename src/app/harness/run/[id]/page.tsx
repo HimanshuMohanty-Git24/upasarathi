@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getRun, runIds } from "@/lib/server/data";
 import { runContext } from "@/lib/server/runctx";
 import { ReplayPage } from "@/components/harness/ReplayPage";
@@ -11,7 +12,9 @@ export function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  return { title: getRun(id)?.title ?? "Run" };
+  const r = getRun(id);
+  const title = r?.title ?? "Run";
+  return { title, ...share({ title: `${title} · an AI tested against the Upanishads · UpaSārathi`, description: "Replay one recorded run: three answers from the same model, the checks on every quotation, and a blind judge's scores against the thirteen texts.", image: "/og/harness.jpg", alt: "An AI tested against the Upanishads", path: `/harness/run/${id}` }) };
 }
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {

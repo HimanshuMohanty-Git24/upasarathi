@@ -362,6 +362,7 @@ upasarathi/
 | `npm run runs:record` | Record the 3-way benchmark (`GROQ_API_KEY`); resumable; `--patient` waits out daily token limits |
 | `npm run runs:verify` · `runs:table` · `runs:rederive` · `runs:restamp` | Verify every run · regenerate the benchmark table in this README · recompute stored checks · carry runs forward after a corpus change |
 | `npm run harness -- <command>` | Run the harness CLI from source |
+| `npm run og` | Redraw the share images in `public/og/` (sections, the 13 texts, the paths) and the app icons with Edge or Chrome; `-- --only home` for one, `-- --cosmos <site url>` to re-capture the 3D map behind `map.jpg`. Passages are drawn on demand by `/og` |
 
 <a id="testing"></a>**Testing.** `npm test` runs the suite with Node's built-in test runner; `npm run data:verify` is the full data and benchmark audit.
 

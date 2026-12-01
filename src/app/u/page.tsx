@@ -1,12 +1,22 @@
 import { Ready } from "@/components/ui/Ready";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getFacts, getIndex } from "@/lib/server/data";
 import { VEDA_ORDER } from "@/lib/core/layout";
 import { Art } from "@/components/ui/Art";
 import { UpanishadEmblem } from "@/components/art/UpanishadEmblem";
 
-export const metadata: Metadata = { title: "Read the 13 Principal Upanishads", description: "All thirteen Principal Upanishads, grouped by the Veda each one distils: Devanagari, IAST, translation, chant and Śaṅkara’s commentary." };
+export const metadata: Metadata = {
+  title: "Read the 13 Principal Upanishads",
+  ...share({
+    title: "Every passage of the 13 Principal Upanishads · UpaSārathi",
+    description: "All thirteen Principal Upanishads, grouped by the Veda each one distils: Devanagari, IAST and English side by side, with the chant and Śaṅkara’s commentary.",
+    image: "/og/read.jpg",
+    alt: "Every passage of the 13 Upanishads: a boy sits with a lamp at a forest temple door before dawn.",
+    path: "/u",
+  }),
+};
 
 export default function TextsPage() {
   const ix = getIndex();

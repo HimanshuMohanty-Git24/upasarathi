@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { getKb, getRun, runIds } from "@/lib/server/data";
 import { runContext } from "@/lib/server/runctx";
 import { CompareView } from "@/components/harness/CompareView";
@@ -10,7 +11,8 @@ export function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ case: string }> }): Promise<Metadata> {
   const p = await params;
-  return { title: `Compare · ${getRun(p.case)?.title ?? ""}` };
+  const title = `Compare · ${getRun(p.case)?.title ?? ""}`;
+  return { title, ...share({ title: `${title} · UpaSārathi`, description: "Three answers from the same model side by side, with what each one quotes, what the checks found and how the blind judge scored them.", image: "/og/harness.jpg", alt: "Three AI answers compared against the Upanishads", path: `/harness/compare/${p.case}` }) };
 }
 
 export default async function ComparePage({ params }: { params: Promise<{ case: string }> }) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { Ready } from "@/components/ui/Ready";
 import { getCorpus, getFacts, getIndex, getRubric } from "@/lib/server/data";
 import { getBench } from "@/lib/server/bench";
@@ -9,7 +10,13 @@ import { GITAVISWA_URL, SAMHITA_LINKS, VEDANVAYA_URL } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "About · sources, method and coverage",
-  description: "Where every text, translation, chant and commentary comes from; how the Veda-Sāra lineage and the knowledge graph are built; how the three-way AI test works; and exactly what is missing.",
+  ...share({
+    title: "About UpaSārathi · sources, method and coverage",
+    description: "Where every text, translation, chant and commentary comes from; how the Veda-Sāra lineage and the knowledge graph are built; how the three-way AI test works; and exactly what is missing.",
+    image: "/og/about.jpg",
+    alt: "The charioteer who sits near: a chariot with four horses racing through morning mist.",
+    path: "/about",
+  }),
 };
 
 const SRC: Record<string, { sa: string; note?: string }> = {

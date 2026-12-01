@@ -1,14 +1,17 @@
-// Dynamic OpenGraph images: /og?t=<title>&s=<subtitle>[&up=<upanishad id>][&r=<root line>], set as the same engraved
-// plate as the share card: parchment ground, a double hairline border, the Upanishad's emblem when `up` names one, and
-// the Veda-Sāra root in gold at the foot. Latin script only (the image renderer cannot shape Devanagari conjuncts
-// correctly), in Source Serif with full IAST diacritics fetched for exactly the text drawn.
+// Share images drawn on demand, for the 1,706 passages (and any page without a ready-made one):
+//   /og?up=<upanishad id>&t=<title>&i=<first IAST line>&s=<translation>   a passage
+//   /og?t=<title>&s=<subtitle>                                                          anything else
+// The look matches the ready-made images in public/og (scripts/og/render.mjs): obsidian ground, one gold hairline
+// frame, the Upanishad's emblem in its own hue, Source Serif for what is said. Latin script only: this renderer
+// cannot shape Devanagari conjuncts, so a passage shows its first line in IAST instead.
 import { ImageResponse } from "next/og";
 import { EMBLEM_IDS, emblemDataUrl } from "@/components/art/UpanishadEmblem";
+import { TEXT_HEX } from "@/components/explore/palette";
 
 export const runtime = "edge";
 const W = 1200;
 const H = 630;
-const INK = { ground: "#f3ede1", ink: "#221d15", ink2: "#4a4234", ink3: "#7b6f5b", rule: "rgba(34,29,21,0.5)", soft: "rgba(34,29,21,0.2)", gold: "#8a5a12" };
+const C = { ground: "#0d0c0a", ink: "#ece6da", ink2: "#cfc7b8", ink3: "#a69e90", gold: "#d6ab5c", goldText: "#e9c47e", accent: "#93bba3", frame: "rgba(214,171,92,0.42)" };
 
 async function font(family: string, weight: number, text: string, italic = false): Promise<ArrayBuffer | null> {
   try {
@@ -21,58 +24,82 @@ async function font(family: string, weight: number, text: string, italic = false
   }
 }
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).replace(/[\s,;:.—–-]*\S*$/, "")}…` : s);
+/** Composed characters only (the renderer draws a bare combining mark as a box); m̐ (candrabindu) is written ṁ. */
+const tidy = (s: string) => s.normalize("NFC").replace(/m̐/g, "ṁ").replace(/̐/g, "");
+/** A quotation: no quote marks of its own at the ends, and cut at a sentence end when one falls near the limit. */
+function quoteOf(s: string, n: number) {
+  let t = tidy(s).trim().replace(/^[‘“"']+/, "");
+  if (t.length > n) {
+    const ends = [...t.slice(0, n).matchAll(/[.!?](?=[’”'"]?\s)/g)].map((m) => m.index! + 1);
+    const at = ends.filter((i) => i > n * 0.55).pop();
+    t = at ? t.slice(0, at) : clip(t, n);
+  }
+  return t.replace(/[’”'"]+$/, "").replace(/^(.*)‘([^’]*)$/, "$1$2");
+}
+
+/** The brand mark (src/components/ui/Icons.tsx) as a data URL. */
+function markUrl(size: number) {
+  const spokes = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    const p = (r: number) => [(16 + Math.cos(a) * r).toFixed(2), (16 + Math.sin(a) * r).toFixed(2)];
+    const [x1, y1] = p(3.2);
+    const [x2, y2] = p(12.4);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${C.gold}" stroke-width="1" opacity=".75"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="${C.gold}" stroke-width="1.6"/><circle cx="16" cy="16" r="9" fill="none" stroke="${C.accent}" stroke-width="1" opacity=".6"/>${spokes}<circle cx="16" cy="16" r="2.6" fill="${C.accent}"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const q = u.searchParams;
   const up = q.get("up") ?? "";
-  const emblem = EMBLEM_IDS.includes(up) ? emblemDataUrl(up, { stroke: INK.ink, accent: INK.gold, size: 196, weight: 1.8 }) : "";
-  const title = clip(q.get("t") || "UpaSārathi", emblem ? 44 : 60);
-  const sub = clip(q.get("s") || "Modern AI is trained to please you. The Upanishads were written to wake you up.", emblem ? 190 : 230);
-  const root = clip(q.get("r") || "The thirteen Principal Upanishads, rooted in their Vedas", 80);
-  const imprint = "UPASĀRATHI";
-  const head = "Sit near the Upanishads";
+  const known = EMBLEM_IDS.includes(up);
+  const hue = (known && TEXT_HEX.dark[up]) || C.gold;
+  // the Upanishad's emblem, or the brand mark when the image is for anything else
+  const emblem = known ? emblemDataUrl(up, { stroke: "rgba(236,230,218,0.9)", accent: C.gold, size: 230, weight: 1.5 }) : markUrl(200);
+  const title = clip(tidy(q.get("t") || "UpaSārathi"), 60);
+  const iast = clip(tidy(q.get("i") ?? ""), 64);
+  const quote = quoteOf(q.get("s") || "Sit near the Upanishads. Read them, hear them chanted, and ask them anything.", known ? 175 : 150);
   const host = u.host.replace(/^www\./, "");
-  const latin = `${title}${sub}${root}${imprint}${head}${host}“”…·`;
-  const [serif, serifBold, serifItalic, sans] = await Promise.all([font("Source Serif 4", 400, latin), font("Source Serif 4", 600, latin), font("Source Serif 4", 400, latin, true), font("Inter", 600, latin)]);
+  const cta = known ? "Read it with the Sanskrit, the chant and Śaṅkara’s commentary" : "All 13 Principal Upanishads · Sanskrit & English · Free";
+  const latin = `${title}${iast}${quote}${host}${cta}UpaSārathi“”…·→`;
+  const [serif, serifMedium, serifItalic, sans] = await Promise.all([font("Source Serif 4", 400, latin), font("Source Serif 4", 500, latin), font("Source Serif 4", 400, latin, true), font("Inter", 600, latin)]);
   const fonts = [
     ...(serif ? [{ name: "Serif", data: serif, weight: 400 as const, style: "normal" as const }] : []),
-    ...(serifBold ? [{ name: "Serif", data: serifBold, weight: 600 as const, style: "normal" as const }] : []),
+    ...(serifMedium ? [{ name: "Serif", data: serifMedium, weight: 500 as const, style: "normal" as const }] : []),
     ...(serifItalic ? [{ name: "Serif", data: serifItalic, weight: 400 as const, style: "italic" as const }] : []),
     ...(sans ? [{ name: "Sans", data: sans, weight: 600 as const, style: "normal" as const }] : []),
   ];
-  const hair = (o: React.CSSProperties = {}) => <div style={{ display: "flex", background: INK.soft, ...o }} />;
+  const sansFace = sans ? "Sans" : undefined;
+  // the quote is the hook: as large as its length allows within four lines
+  const qSize = known ? (quote.length <= 80 ? 46 : quote.length <= 125 ? 40 : 35) : 44;
+
   return new ImageResponse(
     (
-      <div style={{ width: W, height: H, display: "flex", position: "relative", background: INK.ground, color: INK.ink, fontFamily: serif ? "Serif" : undefined }}>
-        <div style={{ position: "absolute", top: 24, left: 24, width: W - 48, height: H - 48, border: `1.5px solid ${INK.rule}`, display: "flex" }} />
-        <div style={{ position: "absolute", top: 32, left: 32, width: W - 64, height: H - 64, border: `1px solid ${INK.soft}`, display: "flex" }} />
-        <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, display: "flex", flexDirection: "column", padding: "60px 72px 52px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <div style={{ fontFamily: sans ? "Sans" : undefined, fontWeight: 600, fontSize: 13, letterSpacing: "0.26em", color: INK.ink3 }}>{imprint}</div>
-            <div style={{ fontStyle: "italic", fontSize: 19, color: INK.ink2 }}>{head}</div>
+      <div style={{ width: W, height: H, display: "flex", position: "relative", background: C.ground, color: C.ink, fontFamily: serif ? "Serif" : undefined }}>
+        {/* a warm light behind the emblem, in the text's own hue */}
+        <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, display: "flex", backgroundImage: `radial-gradient(ellipse 40% 62% at 82% 52%, ${hue}24, rgba(13,12,10,0) 70%)` }} />
+        <div style={{ position: "absolute", top: 18, left: 18, width: W - 36, height: H - 36, border: `1px solid ${C.frame}`, borderRadius: 3, display: "flex" }} />
+        {emblem && (
+          <div style={{ position: "absolute", right: 96, top: 155, width: 320, height: 320, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 999, border: "1px solid rgba(214,171,92,0.34)" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={emblem} width={known ? 230 : 200} height={known ? 230 : 200} alt="" />
           </div>
-          {hair({ height: 1, marginTop: 20 })}
-          <div style={{ display: "flex", flex: 1, alignItems: "center" }}>
-            {emblem && (
-              <div style={{ display: "flex", alignItems: "center", alignSelf: "stretch" }}>
-                <div style={{ display: "flex", width: 240, justifyContent: "center" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={emblem} width={196} height={196} alt="" />
-                </div>
-                {hair({ width: 1, alignSelf: "stretch", margin: "34px 46px 34px 30px" })}
-              </div>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 20 }}>
-              <div style={{ fontWeight: 600, fontSize: emblem ? (title.length > 26 ? 52 : 62) : title.length > 30 ? 64 : 80, lineHeight: 1.06, letterSpacing: "-0.01em" }}>{title}</div>
-              <div style={{ fontSize: emblem ? 29 : 31, lineHeight: 1.42, color: INK.ink2 }}>{sub}</div>
-            </div>
+        )}
+        <div style={{ position: "absolute", top: 56, left: 66, right: 56, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={markUrl(40)} width={40} height={40} alt="" />
+            <div style={{ fontFamily: sansFace, fontWeight: 600, fontSize: 25, color: C.ink }}>UpaSārathi</div>
           </div>
-          {hair({ height: 1 })}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 18 }}>
-            <div style={{ fontStyle: "italic", fontSize: 20, color: INK.gold }}>{root}</div>
-            <div style={{ fontFamily: sans ? "Sans" : undefined, fontWeight: 600, fontSize: 13, letterSpacing: "0.08em", color: INK.ink3 }}>{host}</div>
-          </div>
+          <div style={{ display: "flex", padding: "7px 14px", borderRadius: 999, border: "1px solid rgba(236,230,218,0.18)", fontFamily: sansFace, fontWeight: 600, fontSize: 17, color: "rgba(236,230,218,0.92)" }}>{host}</div>
+        </div>
+        <div style={{ position: "absolute", left: 66, top: 132, bottom: 58, width: 640, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          <div style={{ display: "flex", fontFamily: sansFace, fontWeight: 600, fontSize: 16, letterSpacing: "0.17em", textTransform: "uppercase", color: known ? hue : C.gold }}>{title}</div>
+          {iast && <div style={{ display: "flex", marginTop: 16, fontStyle: "italic", fontSize: 25, lineHeight: 1.3, color: C.goldText }}>{iast}</div>}
+          <div style={{ display: "flex", marginTop: iast ? 14 : 18, fontWeight: known ? 400 : 500, fontSize: qSize, lineHeight: 1.22, letterSpacing: "-0.01em", color: C.ink }}>{known ? `“${quote}”` : quote}</div>
+          <div style={{ display: "flex", marginTop: 26, fontFamily: sansFace, fontWeight: 600, fontSize: 17, letterSpacing: "0.06em", color: C.ink3 }}>{`${cta} →`}</div>
         </div>
       </div>
     ),

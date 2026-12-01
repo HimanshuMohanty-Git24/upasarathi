@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { share } from "@/lib/share";
 import { preload } from "react-dom";
 import { ExploreApp } from "@/components/explore/ExploreApp";
 
 export const metadata: Metadata = {
   title: "Map · Veda → Upanishad",
-  description:
-    "The four Vedas, the thirteen Principal Upanishads that distil them, and every mantra, idea, story and key word between them. Focus on one idea at a time, find the path between two, or ask a question and watch the evidence light up.",
+  ...share({
+    title: "Every idea, every verse, one map · UpaSārathi",
+    description: "The four Vedas, the thirteen Principal Upanishads that distil them, and every mantra, idea, story and key word between them, in 3D. Ask a question and watch the evidence light up.",
+    image: "/og/map.jpg",
+    alt: "The 3D map of the Upanishads: thirteen glowing clusters of verses around a ring of ideas.",
+    path: "/map",
+  }),
 };
 
 export default function MapPage() {
