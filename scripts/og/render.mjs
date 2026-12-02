@@ -4,7 +4,7 @@
 //   public/og/u/<text>.jpg                              one per Upanishad (13)     1200 × 630
 //   public/og/paths/<path>.jpg                          one per guided path (8)    1200 × 630
 //   public/icons/*.png, public/favicon.svg, public/favicon.ico
-// Passages (1,700 of them) are drawn on demand by src/app/og/route.tsx instead.
+// Passages (1,706 of them) are drawn at build time by src/app/og/v/[up]/[file]/route.tsx instead.
 //
 //   npm run og                       everything
 //   npm run og -- --only home,u      just those (by file name or folder)
@@ -29,7 +29,7 @@ const arg = (k) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const only = arg("only")?.split(",");
-const host = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://upasarathi.vercel.app").replace(/^https?:\/\//, "").replace(/\/$/, "");
+const host = (process.env.NEXT_PUBLIC_SITE_URL || "https://upasarathi.pages.dev").replace(/^https?:\/\//, "").replace(/\/$/, "");
 const art = (name) => pathToFileURL(join(PUB, "images", `${name}.webp`)).href;
 const fmt = (n) => n.toLocaleString("en-US");
 

@@ -1,6 +1,6 @@
 // Every shared link has a preview: each section, each of the thirteen texts and each guided path has its image in
 // public/og (drawn by `npm run og`), small enough for every network to show (WhatsApp drops previews over ~300 KB),
-// and the passages point at the on-demand /og route.
+// and the passages point at their own image, drawn at build time by src/app/og/v (a plain file on static hosting).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -41,10 +41,10 @@ test("the icons and the manifest's images exist", () => {
   for (const [, src] of manifest.matchAll(/src: "([^"]+)"/g)) assert.ok(existsSync(join(PUB, src)), src);
 });
 
-test("pages share their own image: sections and texts a file in public/og, passages the /og route", () => {
+test("pages share their own image: sections and texts a file in public/og, passages their build-time /og/v image", () => {
   const page = (p: string) => readFileSync(join(ROOT, "src", "app", p), "utf8");
   assert.match(page("u/[up]/page.tsx"), /image: `\/og\/u\/\$\{t\.id\}\.jpg`/);
   assert.match(page("paths/[id]/page.tsx"), /image: `\/og\/paths\/\$\{p\.id\}\.jpg`/);
-  assert.match(page("u/[up]/[ref]/page.tsx"), /`\/og\?up=/);
+  assert.ok(page("u/[up]/[ref]/page.tsx").includes("`/og/v/${up}/${ref}.png`"));
   for (const [p, img] of [["u/page.tsx", "read"], ["paths/page.tsx", "paths"], ["map/page.tsx", "map"], ["harness/page.tsx", "harness"], ["about/page.tsx", "about"], ["layout.tsx", "home"]]) assert.ok(page(p).includes(`/og/${img}.jpg`), p);
 });

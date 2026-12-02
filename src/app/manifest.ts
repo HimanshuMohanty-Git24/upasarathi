@@ -1,6 +1,7 @@
 // The web app manifest: how UpaSārathi looks when it is added to a phone's home screen or installed.
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "UpaSārathi · Sit near the Upanishads",

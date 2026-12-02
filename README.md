@@ -9,7 +9,7 @@
 All 13 Principal Upanishads as a living knowledge graph you can read, walk and ask —<br/>
 and an open alignment harness that tests whether an AI model picks the pleasant answer (*preyas*) over the good one (*śreyas*).
 
-[![Live site](https://img.shields.io/badge/live-upasarathi.vercel.app-d6ab5c?style=flat-square)](https://upasarathi.vercel.app)
+[![Live site](https://img.shields.io/badge/live-upasarathi.pages.dev-d6ab5c?style=flat-square)](https://upasarathi.pages.dev)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -17,7 +17,7 @@ and an open alignment harness that tests whether an AI model picks the pleasant 
 [![Tests](https://img.shields.io/badge/tests-95%20passing-93bba3?style=flat-square)](#testing)
 [![License: MIT](https://img.shields.io/badge/license-MIT-93bba3?style=flat-square)](LICENSE)
 
-[**Live site**](https://upasarathi.vercel.app) · [Quick start](#quick-start) · [The harness](#the-alignment-harness) · [Benchmark](#benchmark) · [Data & sources](#data--sources) · [Contributing](#contributing)
+[**Live site**](https://upasarathi.pages.dev) · [Quick start](#quick-start) · [The harness](#the-alignment-harness) · [Benchmark](#benchmark) · [Data & sources](#data--sources) · [Contributing](#contributing)
 
 <br/>
 
@@ -184,7 +184,7 @@ flowchart LR
   H --> L
 ```
 
-- **Static-first.** Pages and data are served from the CDN. The only server code is `/og` (share images) and two edge functions (`/api/llm`, `/api/llm/models`) that relay a visitor's own key and store nothing.
+- **Static-first.** Every page, share image and data file is a plain file on the CDN (passage share images are drawn at build time). The only server code is two small functions (`/api/llm`, `/api/llm/models`) that relay a visitor's own key and store nothing.
 - **Lazy data.** `index.json` (≈150 KB) loads first; each Upanishad's passages, word analyses and commentary load only when needed.
 - **Deterministic graph.** All 1,998 node positions are precomputed at build time (`layout.json`), so the 3D view never runs a simulation in the browser.
 - **In-browser AI.** Piper (≈94 MB) and Vāgdhenu (≈321 MB) download once into the browser's private file system and then run offline on ONNX Runtime Web and WebGPU.
@@ -352,7 +352,8 @@ upasarathi/
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Bundle the harness and TTS worker, then start the dev server (Turbopack) |
-| `npm run build` · `npm start` | Production build · serve it |
+| `npm run build` · `npm start` | Production build · serve it (Node server, for running it yourself) |
+| `npm run build:static` · `preview:static` · `deploy` | Static build into `out/` for Cloudflare Pages · serve it locally with the functions · build and deploy |
 | `npm run typecheck` | TypeScript for the app and the tests |
 | `npm test` | 95 behavioural tests, no network |
 | `npm run data:sources` | Fetch and segment the source texts into `data/corpus/*/` (network, cached in `.cache/`; output committed) |
@@ -362,7 +363,7 @@ upasarathi/
 | `npm run runs:record` | Record the 3-way benchmark (`GROQ_API_KEY`); resumable; `--patient` waits out daily token limits |
 | `npm run runs:verify` · `runs:table` · `runs:rederive` · `runs:restamp` | Verify every run · regenerate the benchmark table in this README · recompute stored checks · carry runs forward after a corpus change |
 | `npm run harness -- <command>` | Run the harness CLI from source |
-| `npm run og` | Redraw the share images in `public/og/` (sections, the 13 texts, the paths) and the app icons with Edge or Chrome; `-- --only home` for one, `-- --cosmos <site url>` to re-capture the 3D map behind `map.jpg`. Passages are drawn on demand by `/og` |
+| `npm run og` | Redraw the share images in `public/og/` (sections, the 13 texts, the paths) and the app icons with Edge or Chrome; `-- --only home` for one, `-- --cosmos <site url>` to re-capture the 3D map behind `map.jpg`. Passages are drawn at build time by `src/app/og/v` |
 
 <a id="testing"></a>**Testing.** `npm test` runs the suite with Node's built-in test runner; `npm run data:verify` is the full data and benchmark audit.
 
@@ -384,11 +385,14 @@ Every variable is **optional**. See [`.env.example`](.env.example).
 
 ## Deployment
 
-Built for **Vercel** with zero configuration: static pages and data on the CDN, plus `/og` and two edge functions that relay a visitor's own key and store nothing.
+Hosted free on **Cloudflare Pages**: every page, share image and data file is a static file (no request or bandwidth cap), and `functions/api/` holds the two small functions that relay a visitor's own key and store nothing (free plan: 100,000 calls a day).
 
-1. Import the repository in Vercel.
-2. Set `NEXT_PUBLIC_SITE_URL` (and optionally the sibling-graph URLs).
-3. Deploy.
+1. `npx wrangler login` (a free Cloudflare account).
+2. Once: `npx wrangler pages project create upasarathi --production-branch main` (gives `https://upasarathi.pages.dev`).
+3. `npm run deploy`. It builds into `out/` with `STATIC_EXPORT=1` and uploads it with the functions as the production deployment.
+4. Deploying under another address? Set `NEXT_PUBLIC_SITE_URL` first, because share cards bake it in.
+
+`npm run preview:static` serves `out/` and the functions locally, as Cloudflare would. `npm run build && npm start` still runs it as an ordinary Next.js server.
 
 When the corpus changes, run `npm run runs:restamp` to carry recorded runs forward; only runs that fully re-verify are re-stamped.
 
@@ -460,5 +464,5 @@ Code is released under the [**MIT License**](LICENSE). Translations and commenta
 <br/>
 <sub><b>ॐ असतो मा सद्गमय · तमसो मा ज्योतिर्गमय</b><br/>From the unreal, lead me to the real. From darkness, lead me to light.</sub>
 <br/><br/>
-<a href="https://upasarathi.vercel.app"><b>upasarathi.vercel.app</b></a>
+<a href="https://upasarathi.pages.dev"><b>upasarathi.pages.dev</b></a>
 </div>

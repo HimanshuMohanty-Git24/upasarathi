@@ -1,0 +1,6 @@
+# Cloudflare Pages (free plan): out/ is the static site from `npm run build:static`, functions/ the /api/llm relay.
+# Deploy with `npm run deploy` after `npx wrangler login`.
+name = "upasarathi"
+pages_build_output_dir = "out"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]

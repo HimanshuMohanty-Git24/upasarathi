@@ -1,27 +1,49 @@
-// Share images drawn on demand, for the 1,706 passages (and any page without a ready-made one):
-//   /og?up=<upanishad id>&t=<title>&i=<first IAST line>&s=<translation>   a passage
-//   /og?t=<title>&s=<subtitle>                                                          anything else
+// The share image of each of the 1,706 passages, /og/v/<upanishad id>/<ref>.png, drawn at build time into a plain
+// file (no server, so it works on static hosting): its title, its first line in IAST and its translation as a quote.
 // The look matches the ready-made images in public/og (scripts/og/render.mjs): obsidian ground, one gold hairline
 // frame, the Upanishad's emblem in its own hue, Source Serif for what is said. Latin script only: this renderer
 // cannot shape Devanagari conjuncts, so a passage shows its first line in IAST instead.
 import { ImageResponse } from "next/og";
 import { EMBLEM_IDS, emblemDataUrl } from "@/components/art/UpanishadEmblem";
 import { TEXT_HEX } from "@/components/explore/palette";
+import { getCorpus, getIndex, getText } from "@/lib/server/data";
+import { SITE_URL } from "@/lib/config";
 
-export const runtime = "edge";
+export const dynamic = "force-static";
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return getIndex().verseIds.map(([, up, ref]) => ({ up, file: `${ref}.png` }));
+}
+
 const W = 1200;
 const H = 630;
 const C = { ground: "#0d0c0a", ink: "#ece6da", ink2: "#cfc7b8", ink3: "#a69e90", gold: "#d6ab5c", goldText: "#e9c47e", accent: "#93bba3", frame: "rgba(214,171,92,0.42)" };
+const refLabel = (ref: string) => (ref === "0" ? "śānti" : ref);
 
-async function font(family: string, weight: number, text: string, italic = false): Promise<ArrayBuffer | null> {
-  try {
-    const axis = italic ? `ital,wght@1,${weight}` : `wght@${weight}`;
-    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:${axis}&text=${encodeURIComponent(text)}`)).text();
-    const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-    return url ? await (await fetch(url)).arrayBuffer() : null;
-  } catch {
-    return null;
-  }
+/** What a passage's card says, before clipping: its title, its first IAST line and its translation. */
+function card(up: string, ref: string) {
+  const t = getText(up);
+  const v = getCorpus(up).find((x) => x.ref === ref);
+  if (!t || !v) return null;
+  return { t: `${t.iast} Upaniṣad · ${refLabel(ref)}`, i: (v.iast[0] ?? "").replace(/\s*[|।॥]+.*$/, ""), s: (v.tr?.text ?? v.iast.join(" ")).slice(0, 240) };
+}
+
+async function font(family: string, weight: number, text: string, italic = false): Promise<ArrayBuffer> {
+  const axis = italic ? `ital,wght@1,${weight}` : `wght@${weight}`;
+  const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:${axis}&text=${encodeURIComponent(text)}`)).text();
+  const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
+  if (!url) throw new Error(`Google Fonts returned no ${family} ${weight}${italic ? " italic" : ""} for the share images`);
+  return (await fetch(url)).arrayBuffer();
+}
+/** The four faces, fetched once per build worker, subset to every character any passage card can use. */
+let faces: Promise<ArrayBuffer[]> | null = null;
+function allFaces(host: string) {
+  return (faces ??= (() => {
+    const chars = new Set(`${host}UpaSārathi“”…·→ Read it with the Sanskrit, the chant and Śaṅkara’s commentary`);
+    for (const [, up, ref] of getIndex().verseIds) for (const ch of Object.values(card(up, ref) ?? {}).map(tidy).join("")) chars.add(ch);
+    const text = [...chars].join("");
+    return Promise.all([font("Source Serif 4", 400, text), font("Source Serif 4", 500, text), font("Source Serif 4", 400, text, true), font("Inter", 600, text)]);
+  })());
 }
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).replace(/[\s,;:.—–-]*\S*$/, "")}…` : s);
 /** Composed characters only (the renderer draws a bare combining mark as a box); m̐ (candrabindu) is written ṁ. */
@@ -50,21 +72,20 @@ function markUrl(size: number) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export async function GET(req: Request) {
-  const u = new URL(req.url);
-  const q = u.searchParams;
-  const up = q.get("up") ?? "";
+export async function GET(req: Request, { params }: { params: Promise<{ up: string; file: string }> }) {
+  const { up, file } = await params;
+  const c = card(up, file.replace(/\.png$/, ""));
+  if (!c) return new Response("Not found", { status: 404 });
   const known = EMBLEM_IDS.includes(up);
   const hue = (known && TEXT_HEX.dark[up]) || C.gold;
-  // the Upanishad's emblem, or the brand mark when the image is for anything else
+  // the Upanishad's emblem, or the brand mark when it has none
   const emblem = known ? emblemDataUrl(up, { stroke: "rgba(236,230,218,0.9)", accent: C.gold, size: 230, weight: 1.5 }) : markUrl(200);
-  const title = clip(tidy(q.get("t") || "UpaSārathi"), 60);
-  const iast = clip(tidy(q.get("i") ?? ""), 64);
-  const quote = quoteOf(q.get("s") || "Sit near the Upanishads. Read them, hear them chanted, and ask them anything.", known ? 175 : 150);
-  const host = u.host.replace(/^www\./, "");
+  const title = clip(tidy(c.t), 60);
+  const iast = clip(tidy(c.i), 64);
+  const quote = quoteOf(c.s, known ? 175 : 150);
+  const host = new URL(SITE_URL || req.url).host.replace(/^www\./, "");
   const cta = known ? "Read it with the Sanskrit, the chant and Śaṅkara’s commentary" : "All 13 Principal Upanishads · Sanskrit & English · Free";
-  const latin = `${title}${iast}${quote}${host}${cta}UpaSārathi“”…·→`;
-  const [serif, serifMedium, serifItalic, sans] = await Promise.all([font("Source Serif 4", 400, latin), font("Source Serif 4", 500, latin), font("Source Serif 4", 400, latin, true), font("Inter", 600, latin)]);
+  const [serif, serifMedium, serifItalic, sans] = await allFaces(host);
   const fonts = [
     ...(serif ? [{ name: "Serif", data: serif, weight: 400 as const, style: "normal" as const }] : []),
     ...(serifMedium ? [{ name: "Serif", data: serifMedium, weight: 500 as const, style: "normal" as const }] : []),

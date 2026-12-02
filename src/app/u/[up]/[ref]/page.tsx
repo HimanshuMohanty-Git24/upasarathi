@@ -33,9 +33,9 @@ export async function generateMetadata({ params }: { params: Promise<{ up: strin
   const v = getCorpus(up).find((x) => x.ref === ref);
   if (!t || !v) return {};
   const title = `${t.iast} Upaniṣad ${refLabel(ref)}`;
-  // the passage's own preview, drawn on demand by /og: its first line in IAST and its translation as a quote
+  // the passage's own preview, drawn at build time by src/app/og/v: its first line in IAST and its translation as a quote
   const words = v.tr?.text ?? v.iast.join(" ");
-  const og = `/og?up=${encodeURIComponent(up)}&t=${encodeURIComponent(`${t.iast} Upaniṣad · ${refLabel(ref)}`)}&i=${encodeURIComponent((v.iast[0] ?? "").replace(/\s*[|।॥]+.*$/, ""))}&s=${encodeURIComponent(words.slice(0, 240))}`;
+  const og = `/og/v/${up}/${ref}.png`;
   return {
     title,
     ...share({

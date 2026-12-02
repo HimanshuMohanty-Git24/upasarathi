@@ -1,5 +1,5 @@
 // What a page looks like when its link is shared: the title and description under the preview, the image (1200 × 630,
-// from public/og, drawn by scripts/og/render.mjs, or /og for a passage), its alt text, and the canonical address.
+// from public/og, drawn by scripts/og/render.mjs, or /og/v/<text>/<ref>.png for a passage), its alt text, and the canonical address.
 // Next replaces a parent's openGraph block whole when a page sets its own, so every page gets a complete one here.
 import type { Metadata } from "next";
 
